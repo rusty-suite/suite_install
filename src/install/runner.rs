@@ -237,6 +237,12 @@ fn install_single(
         crate::logger::write("runner", "WARN",
             &format!("{name}: copie langue '{language}' impossible: {e}"));
     }
+    // Les programmes conformes à la charte sont portables : ils lisent leurs réglages
+    // dans `<dossier d'installation>/<nom>-data/settings.toml` (rusty_core). On y écrit
+    // la langue choisie, sans jamais écraser des réglages déjà présents.
+    if let Err(e) = write_language_setting(&install_dir.join(format!("{name}-data")), &language) {
+        crate::logger::write("runner", "WARN", &format!("{name}: langue non enregistrée dans les réglages: {e}"));
+    }
 
     // ── 5. Shortcuts ──────────────────────────────────────────────────────────
     set_status(&log, &name, InstallStatus::Installing(t.status_shortcuts.replace("{name}", &name)));
@@ -765,4 +771,34 @@ fn chrono_now() -> String {
         .unwrap_or_default()
         .as_secs()
         .to_string()
+}
+
+/// Écrit la langue choisie dans les réglages d'un programme portable s'ils n'existent pas
+/// encore (premier lancement dans la langue de l'installation).
+fn write_language_setting(data_dir: &std::path::Path, language: &str) -> std::io::Result<()> {
+    let settings = data_dir.join("settings.toml");
+    if settings.exists() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(data_dir)?;
+    let stem = crate::i18n::stem_of(language);
+    std::fs::write(settings, format!("[common]\nlanguage = \"{stem}\"\n"))
+}
+
+#[cfg(test)]
+mod language_setting_tests {
+    use super::write_language_setting;
+
+    #[test]
+    fn language_is_written_once() {
+        let dir = std::env::temp_dir().join(format!("si_lang_setting_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        write_language_setting(&dir, "CH_fr.toml").unwrap();
+        let text = std::fs::read_to_string(dir.join("settings.toml")).unwrap();
+        assert!(text.contains("language = \"CH_fr\""));
+        // Des réglages existants ne sont jamais écrasés.
+        write_language_setting(&dir, "DE_de.toml").unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("settings.toml")).unwrap(), text);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
