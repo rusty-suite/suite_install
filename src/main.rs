@@ -1,4 +1,12 @@
-// Rusty Suite Installer — main entry point
+// =============================================================================
+// Rusty Suite Installer — point d'entrée
+//
+// Assistant en quatre écrans (langue, licence, programmes, installation) dans la
+// page « une tâche » de la charte Rusty Suite. Thème, composants, logo animé,
+// langues, journal, réglages et mise à jour de l'installeur viennent de rusty_kit.
+// Le chargement de la liste des programmes et l'installation tournent dans des fils
+// séparés ; l'interface lit leur état à chaque image.
+// =============================================================================
 #![windows_subsystem = "windows"]
 
 mod github;
@@ -8,105 +16,61 @@ mod logger;
 mod screens;
 mod state;
 
-use eframe::egui::{
-    self, Color32, FontData, FontDefinitions, FontFamily, RichText, ViewportBuilder,
-};
+use eframe::egui::{self, ViewportBuilder};
 use install::{paths, runner};
+use rusty_core::settings::CommonSettings;
+use rusty_core::update::{self, Release};
+use rusty_ui::rusty_logo::{Logo, LogoAnim};
+use rusty_ui::{self as ui, ButtonKind, ChromeAction, Text, Tone};
+use serde::{Deserialize, Serialize};
 use state::{AppState, InstallStatus, ProgramEntry, Screen};
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// Identité de l'installeur (version et licence lues depuis Cargo.toml).
+pub const APP_ID: &str = "suite_install";
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+const LICENSE: &str = env!("CARGO_PKG_LICENSE");
+const REPOSITORY: &str = "https://github.com/rusty-suite/suite_install";
+
+/// Dossier de données portable de l'installeur (`suite_install-data` à côté de l'exécutable).
+pub fn data_dir() -> PathBuf {
+    static DIR: OnceLock<PathBuf> = OnceLock::new();
+    DIR.get_or_init(|| rusty_core::paths::data_dir(APP_ID)).clone()
+}
+
+fn user_agent() -> String {
+    format!("{APP_ID}/{VERSION}")
+}
+
+/// Réglages persistants de l'installeur.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+struct Settings {
+    #[serde(default)]
+    common: CommonSettings,
+}
 
 fn main() -> eframe::Result<()> {
-    // Initialize file logger first — pre-language logs are always in English.
     logger::init();
-    logger::write("main", "INFO", "Rusty Suite Installer started");
+    rusty_core::lang::install_local(i18n::PACKS, &data_dir(), VERSION);
+    let rolled_back = match update::startup(&data_dir(), VERSION) {
+        update::Startup::Relaunched => return Ok(()),
+        update::Startup::RolledBack(v) => Some(v),
+        update::Startup::Normal => None,
+    };
+    update::mark_healthy_later(data_dir());
 
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
-            .with_title("Rusty Suite — Installeur")
-            .with_inner_size([760.0, 580.0])
-            .with_min_inner_size([640.0, 480.0])
-            .with_icon(
-                eframe::icon_data::from_png_bytes(
-                    include_bytes!("../assets/img/Suite-install-1.png"),
-                )
-                .unwrap_or_default(),
-            ),
+            .with_title("Rusty Suite Installer")
+            .with_inner_size([780.0, 600.0])
+            .with_min_inner_size([600.0, 460.0])
+            .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/img/logo-app-256.png")).unwrap_or_default()),
         ..Default::default()
     };
-
-    eframe::run_native(
-        "Rusty Suite Installer",
-        options,
-        Box::new(|cc| {
-            setup_fonts(&cc.egui_ctx);
-            setup_visuals(&cc.egui_ctx);
-            Ok(Box::new(InstallerApp::new()))
-        }),
-    )
-}
-
-fn setup_fonts(ctx: &egui::Context) {
-    let mut fonts = FontDefinitions::default();
-
-    for (name, path) in windows_font_candidates() {
-        match std::fs::read(&path) {
-            Ok(bytes) => {
-                fonts
-                    .font_data
-                    .insert(name.to_string(), FontData::from_owned(bytes));
-
-                for family in [FontFamily::Proportional, FontFamily::Monospace] {
-                    fonts
-                        .families
-                        .entry(family)
-                        .or_default()
-                        .push(name.to_string());
-                }
-
-                eprintln!("[suite_install][fonts][INFO] Police chargee: {name} ({path})");
-            }
-            Err(err) => {
-                eprintln!(
-                    "[suite_install][fonts][WARN] Police indisponible: {name} ({path}): {err}"
-                );
-            }
-        }
-    }
-
-    ctx.set_fonts(fonts);
-}
-
-fn windows_font_candidates() -> Vec<(&'static str, String)> {
-    let windir = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".to_string());
-    let fonts_dir = std::path::PathBuf::from(windir).join("Fonts");
-
-    [
-        ("segoe-ui", "segoeui.ttf"),
-        ("segoe-ui-symbol", "seguisym.ttf"),
-        ("segoe-ui-emoji", "seguiemj.ttf"),
-    ]
-    .into_iter()
-    .map(|(name, file)| (name, fonts_dir.join(file).to_string_lossy().to_string()))
-    .collect()
-}
-
-fn setup_visuals(ctx: &egui::Context) {
-    let mut visuals = egui::Visuals::dark();
-    visuals.override_text_color = Some(Color32::from_rgb(230, 230, 230));
-    visuals.window_fill = Color32::from_rgb(22, 22, 28);
-    visuals.panel_fill = Color32::from_rgb(22, 22, 28);
-    visuals.widgets.noninteractive.bg_fill = Color32::from_rgb(30, 30, 38);
-    visuals.widgets.inactive.bg_fill = Color32::from_rgb(40, 40, 50);
-    visuals.widgets.hovered.bg_fill = Color32::from_rgb(55, 55, 68);
-    visuals.widgets.active.bg_fill = Color32::from_rgb(40, 130, 40);
-    ctx.set_visuals(visuals);
-}
-
-struct InstallerApp {
-    state: AppState,
-    log: runner::Log,
-    load_handle: Option<std::thread::JoinHandle<Result<LoadedPrograms, String>>>,
+    eframe::run_native("Rusty Suite Installer", options, Box::new(move |cc| Ok(Box::new(InstallerApp::new(cc, rolled_back)))))
 }
 
 struct LoadedPrograms {
@@ -114,177 +78,274 @@ struct LoadedPrograms {
     common_languages: Vec<String>,
 }
 
+struct InstallerApp {
+    state: AppState,
+    log: runner::Log,
+    load_handle: Option<std::thread::JoinHandle<Result<LoadedPrograms, String>>>,
+    // Charte : logo animé, notifications, clavier, fenêtres communes, mise à jour.
+    logo: Logo,
+    toasts: ui::Toasts,
+    zones: ui::Zones,
+    settings: Settings,
+    shown_language: String,
+    show_settings: bool,
+    show_language: bool,
+    show_about: bool,
+    show_update: bool,
+    online: Option<bool>,
+    net_rx: Option<Receiver<bool>>,
+    update: Option<Release>,
+    update_rx: Option<Receiver<Result<Option<Release>, String>>>,
+    install_rx: Option<Receiver<Result<(), String>>>,
+    finished_logged: bool,
+}
+
 impl InstallerApp {
-    fn new() -> Self {
-        let log: runner::Log = Arc::new(Mutex::new(Vec::new()));
+    fn new(cc: &eframe::CreationContext<'_>, rolled_back: Option<String>) -> Self {
+        ui::install(&cc.egui_ctx);
+        let settings: Settings = rusty_core::settings::load(&data_dir());
+        let mut state = AppState::default();
+        // Langue de l'installeur : choix mémorisé, sinon langue du système.
+        let stem = if settings.common.language.is_empty() { rusty_core::lang::system_stem().to_string() } else { settings.common.language.clone() };
+        if let Some((file, _)) = screens::language::BASE_LANGUAGES.iter().find(|(_, s)| *s == stem) {
+            state.install_options.selected_language = file.to_string();
+        }
+        let mut logo = Logo::new(LogoAnim::Loading);
+        logo.play_launch(0.0);
         let mut app = Self {
-            state: AppState::default(),
-            log,
+            state,
+            log: Arc::new(Mutex::new(Vec::new())),
             load_handle: None,
+            logo,
+            toasts: ui::Toasts::default(),
+            zones: ui::Zones::default(),
+            settings,
+            shown_language: String::new(),
+            show_settings: false,
+            show_language: false,
+            show_about: false,
+            show_update: false,
+            online: None,
+            net_rx: Some(rusty_core::net::check_in_background(user_agent())),
+            update: None,
+            update_rx: None,
+            install_rx: None,
+            finished_logged: false,
         };
-        app.start_loading();
+        app.apply_language(&cc.egui_ctx);
+        if let Some(v) = rolled_back {
+            let t = app.t();
+            let text = t.lang.tf("kit.update_restored_text", &[("version", &v)]);
+            app.toasts.push(Tone::Warning, t.lang.t("kit.update_restored"), text);
+        }
+        app.start_loading(0.0);
         app
     }
 
-    fn start_loading(&mut self) {
-        self.state.screen = Screen::Loading;
-        let handle = std::thread::spawn(|| load_programs());
-        self.load_handle = Some(handle);
+    fn t(&self) -> &'static i18n::Translations {
+        i18n::get(&self.state.install_options.selected_language)
     }
 
-    fn poll_loading(&mut self) {
-        if self
-            .load_handle
-            .as_ref()
-            .map(|h| h.is_finished())
-            .unwrap_or(false)
-        {
-            if let Some(handle) = self.load_handle.take() {
-                let t = i18n::get(&self.state.install_options.selected_language);
-                match handle.join().unwrap_or_else(|_| Err(t.err_loading_thread.to_string())) {
-                    Ok(loaded) => {
-                        logger::write("main", "INFO", &format!(
-                            "Chargement OK: {} programme(s), {} langue(s) GitHub",
-                            loaded.programs.len(), loaded.common_languages.len()
-                        ));
-                        for p in &loaded.programs {
-                            logger::write("main", "INFO", &format!(
-                                "  programme='{}' release={} installable={} langues={:?}",
-                                p.repo.name,
-                                p.release.as_ref().map(|r| r.tag_name.as_str()).unwrap_or("NONE"),
-                                p.installable,
-                                p.languages
-                            ));
-                        }
-                        self.state.programs = loaded.programs;
-                        self.state.common_languages = loaded.common_languages;
-                        self.state.install_options.selected_language =
-                            screens::language::BASE_LANGUAGES[0].0.to_string();
-                        self.state.screen = Screen::LanguageSelect;
-                    }
-                    Err(e) => {
-                        logger::write("main", "ERROR", &format!("Chargement échoué: {e}"));
-                        self.state.loading_error = Some(e);
-                        self.state.screen = Screen::Loading;
-                    }
-                }
+    /// Met à jour les textes des composants communs quand la langue choisie change.
+    fn apply_language(&mut self, ctx: &egui::Context) {
+        if self.shown_language == self.state.install_options.selected_language {
+            return;
+        }
+        self.shown_language = self.state.install_options.selected_language.clone();
+        let t = self.t();
+        ui::set_texts(ctx, ui::KitTexts::from_lookup(|k| t.lang.t(k)));
+        let stem = i18n::stem_of(&self.shown_language).to_string();
+        if self.settings.common.language != stem {
+            self.settings.common.language = stem;
+            self.save_settings();
+        }
+    }
+
+    fn save_settings(&self) {
+        if let Err(e) = rusty_core::settings::save(&data_dir(), &self.settings) {
+            logger::write("main", "WARN", &format!("Réglages non enregistrés : {e}"));
+        }
+    }
+
+    fn start_loading(&mut self, now: f64) {
+        self.state.screen = Screen::Loading;
+        self.state.loading_error = None;
+        self.logo.start(now);
+        self.load_handle = Some(std::thread::spawn(load_programs));
+    }
+
+    fn poll_loading(&mut self, now: f64) {
+        if !self.load_handle.as_ref().map(|h| h.is_finished()).unwrap_or(false) {
+            return;
+        }
+        let Some(handle) = self.load_handle.take() else { return };
+        let t = self.t();
+        match handle.join().unwrap_or_else(|_| Err(t.err_loading_thread.clone())) {
+            Ok(loaded) => {
+                logger::write("main", "INFO", &format!("Chargement OK: {} programme(s), {} langue(s) GitHub", loaded.programs.len(), loaded.common_languages.len()));
+                self.state.programs = loaded.programs;
+                self.state.common_languages = loaded.common_languages;
+                self.state.screen = Screen::LanguageSelect;
+                self.logo.finish(true, now);
+            }
+            Err(e) => {
+                logger::write("main", "ERROR", &format!("Chargement échoué: {e}"));
+                // Limite GitHub : message traduit (la réponse brute contient l'adresse IP).
+                let e = if e.contains(github::RATE_LIMITED) { t.err_rate_limit.clone() } else { e };
+                self.state.loading_error = Some(e);
+                self.logo.finish(false, now);
             }
         }
     }
 
-    fn start_installation(&mut self, ctx: egui::Context) {
+    fn start_installation(&mut self, ctx: egui::Context, now: f64) {
         logger::write("main", "INFO", "=== Démarrage de l'installation ===");
-        logger::write("main", "INFO", &format!(
-            "langue='{}' bureau={} démarrer={}",
-            self.state.install_options.selected_language,
-            self.state.install_options.desktop_shortcut,
-            self.state.install_options.quicklaunch_shortcut,
-        ));
         self.state.screen = Screen::Installing;
         self.state.is_uninstall = false;
-
+        self.finished_logged = false;
         let to_install: Vec<_> = self
             .state
             .programs
             .iter()
             .filter(|p| p.selected && p.installable)
-            .map(|p| {
-                (
-                    p.repo.name.clone(),
-                    p.release.clone(),
-                    p.repo.default_branch.clone(),
-                    self.state.install_options.selected_language.clone(),
-                    p.lang_folder.clone(),
-                )
-            })
+            .map(|p| (p.repo.name.clone(), p.release.clone(), p.repo.default_branch.clone(), self.state.install_options.selected_language.clone(), p.lang_folder.clone()))
             .collect();
-
-        {
-            let mut l = self.log.lock().unwrap();
-            l.clear();
-            for (name, _, _, _, _) in &to_install {
-                l.push(state::InstallLogEntry {
-                    app: name.clone(),
-                    status: InstallStatus::Pending,
-                    actions: Vec::new(),
-                    bytes_done: 0,
-                    bytes_total: 0,
-                });
-            }
-        }
-
-        logger::write("main", "INFO",
-            &format!("{} programme(s) à installer — thread lancé", to_install.len()));
-        let log_clone = Arc::clone(&self.log);
+        self.reset_log(to_install.iter().map(|(n, ..)| n.clone()).collect());
+        self.logo.set_anim(LogoAnim::Loading, now);
+        self.logo.start(now);
         let lang = self.state.install_options.selected_language.clone();
-        runner::install_programs(to_install, self.state.install_options.clone(), log_clone, lang, ctx);
+        runner::install_programs(to_install, self.state.install_options.clone(), Arc::clone(&self.log), lang, ctx);
     }
 
-    fn start_uninstallation(&mut self, ctx: egui::Context) {
-        let to_uninstall: Vec<String> = self
-            .state
-            .programs
-            .iter()
-            .filter(|p| p.selected && p.installed_version.is_some())
-            .map(|p| p.repo.name.clone())
-            .collect();
-
-        if to_uninstall.is_empty() {
-            logger::write("main", "WARN", "Désinstallation demandée mais aucun programme installé sélectionné");
+    fn start_uninstallation(&mut self, ctx: egui::Context, now: f64) {
+        let names: Vec<String> = self.state.programs.iter().filter(|p| p.selected && p.installed_version.is_some()).map(|p| p.repo.name.clone()).collect();
+        if names.is_empty() {
             return;
         }
-
-        logger::write("main", "INFO", "=== Démarrage de la désinstallation ===");
-        logger::write("main", "INFO", &format!(
-            "{} programme(s) à désinstaller : {:?}", to_uninstall.len(), to_uninstall
-        ));
-
+        logger::write("main", "INFO", &format!("=== Désinstallation : {names:?} ==="));
         self.state.screen = Screen::Installing;
         self.state.is_uninstall = true;
+        self.finished_logged = false;
+        self.reset_log(names.clone());
+        self.logo.start(now);
+        let lang = self.state.install_options.selected_language.clone();
+        runner::uninstall_programs(names, Arc::clone(&self.log), lang, ctx);
+    }
 
-        {
-            let mut l = self.log.lock().unwrap();
-            l.clear();
-            for name in &to_uninstall {
-                l.push(state::InstallLogEntry {
-                    app: name.clone(),
-                    status: InstallStatus::Pending,
-                    actions: Vec::new(),
-                    bytes_done: 0,
-                    bytes_total: 0,
+    fn reset_log(&self, names: Vec<String>) {
+        let mut l = self.log.lock().unwrap();
+        l.clear();
+        for app in names {
+            l.push(state::InstallLogEntry { app, status: InstallStatus::Pending, actions: Vec::new(), bytes_done: 0, bytes_total: 0 });
+        }
+    }
+
+    /// Réseau, puis vérification de mise à jour de l'installeur lui-même.
+    fn poll_background(&mut self, ctx: &egui::Context) {
+        if let Some(online) = self.net_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.net_rx = None;
+            self.online = Some(online);
+            if online && self.settings.common.check_updates {
+                let (tx, rx) = mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(update::check(APP_ID, APP_ID, VERSION, &user_agent()).map_err(|e| e.to_string()));
                 });
+                self.update_rx = Some(rx);
             }
         }
+        if let Some(result) = self.update_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.update_rx = None;
+            match result {
+                Ok(release) => self.update = release,
+                Err(e) => logger::write("update", "WARN", &format!("Vérification impossible : {e}")),
+            }
+        }
+        if let Some(result) = self.install_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            self.install_rx = None;
+            match result {
+                Ok(()) => {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new(exe).spawn();
+                    }
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                Err(e) => {
+                    self.show_update = false;
+                    let title = self.t().lang.t("kit.update_failed");
+                    self.toasts.push(Tone::Error, title, e);
+                }
+            }
+        }
+    }
 
-        let log_clone = Arc::clone(&self.log);
-        let lang = self.state.install_options.selected_language.clone();
-        runner::uninstall_programs(to_uninstall, log_clone, lang, ctx);
+    fn start_self_update(&mut self) {
+        let Some(release) = self.update.clone() else { return };
+        let checksum_text = self.t().lang.t("kit.update_checksum");
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let r = update::install(&release, VERSION, &data_dir(), &user_agent()).map_err(|e| match e {
+                update::UpdateError::Checksum => checksum_text,
+                other => other.to_string(),
+            });
+            let _ = tx.send(r);
+        });
+        self.install_rx = Some(rx);
     }
 }
 
 impl eframe::App for InstallerApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.poll_loading();
+        let now = ctx.input(|i| i.time);
+        self.zones.begin_frame(ctx);
+        self.poll_loading(now);
+        self.poll_background(ctx);
+        self.apply_language(ctx);
+        let t = self.t();
 
-        if matches!(self.state.screen, Screen::Loading | Screen::Installing) {
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        let info = ui::AppInfo { name: t.app_title.clone(), description: t.app_description.clone(), version: VERSION.into() };
+        let code = t.lang.code();
+        let mut action = ui::app_header(ctx, &mut self.logo, &info, &code);
+        let languages = t.lang.tf("kit.languages_count", &[("count", &screens::language::BASE_LANGUAGES.len().to_string())]);
+        let update_version = self.update.as_ref().map(|r| r.version.clone());
+        let a = ui::status_bar(ctx, &ui::StatusInfo { online: self.online, languages: &languages, update: update_version.as_deref(), version: VERSION });
+        if a != ChromeAction::None {
+            action = a;
+        }
+        match action {
+            ChromeAction::Settings => self.show_settings = true,
+            ChromeAction::Language => self.show_language = true,
+            ChromeAction::About => self.show_about = true,
+            ChromeAction::Update => self.show_update = true,
+            ChromeAction::None => {}
         }
 
-        // Derive translations from the currently selected language (fast static lookup).
-        let t = i18n::get(&self.state.install_options.selected_language);
-
-        egui::CentralPanel::default().show(ctx, |ui| match self.state.screen.clone() {
+        let mut start_install = false;
+        let mut start_uninstall = false;
+        let mut close = false;
+        let mut retry = false;
+        ui::content(ctx, true, |ui| match self.state.screen.clone() {
             Screen::Loading => {
-                show_loading(ui, &self.state.loading_error, t);
+                ui.add_space(ui::tokens::SPACE_8);
+                ui.vertical_centered(|ui| {
+                    let mut big = Logo::new(LogoAnim::Loading);
+                    if self.state.loading_error.is_none() {
+                        big.start(0.0);
+                    }
+                    rusty_ui::rusty_logo::ui::logo(ui, &mut big, 96.0);
+                    ui.label(Text::Body.rich(&t.loading).color(ui::tokens::TEXT_SECONDARY));
+                });
+                if let Some(err) = &self.state.loading_error {
+                    ui::banner(ui, Tone::Error, &t.loading_error.replace("{error}", err), None);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui::button(ui, &t.lang.t("kit.retry"), ButtonKind::Primary).clicked() {
+                            retry = true;
+                        }
+                    });
+                }
             }
             Screen::LanguageSelect => {
                 let extra = self.state.common_languages.clone();
-                if screens::language::show(
-                    ui,
-                    &mut self.state.install_options.selected_language,
-                    &extra,
-                    t,
-                ) {
+                if screens::language::show(ui, &mut self.state.install_options.selected_language, &extra, t) {
                     self.state.screen = Screen::Eula;
                 }
             }
@@ -294,57 +355,108 @@ impl eframe::App for InstallerApp {
                 }
             }
             Screen::ProgramList => {
-                let (do_install, do_uninstall) =
-                    screens::program_list::show(ui, &mut self.state, t);
-                if do_install {
-                    self.start_installation(ui.ctx().clone());
-                } else if do_uninstall {
-                    self.start_uninstallation(ui.ctx().clone());
-                }
+                (start_install, start_uninstall) = screens::program_list::show(ui, &mut self.state, t);
             }
             Screen::Installing => {
                 let log = self.log.lock().unwrap().clone();
-                let all_done = !log.is_empty()
-                    && log.iter().all(|entry| {
-                        matches!(
-                            entry.status,
-                            InstallStatus::Done(_) | InstallStatus::Error(_)
-                        )
-                    });
-                if screens::installing::show(ui, &log, all_done, self.state.is_uninstall, t) {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                let all_done = !log.is_empty() && log.iter().all(|e| matches!(e.status, InstallStatus::Done(_) | InstallStatus::Error(_)));
+                if all_done && !self.finished_logged {
+                    self.finished_logged = true;
+                    let ok = log.iter().all(|e| matches!(e.status, InstallStatus::Done(_)));
+                    self.logo.finish(ok, now);
                 }
+                close = screens::installing::show(ui, &log, all_done, self.state.is_uninstall, t);
             }
             Screen::Done => {}
         });
+        if retry {
+            self.start_loading(now);
+        }
+        if start_install {
+            self.start_installation(ctx.clone(), now);
+        }
+        if start_uninstall {
+            self.start_uninstallation(ctx.clone(), now);
+        }
+        if close {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+
+        self.windows(ctx);
+        self.toasts.show(ctx);
+        self.zones.end_frame(ctx);
+        if matches!(self.state.screen, Screen::Loading | Screen::Installing) || self.net_rx.is_some() || self.update_rx.is_some() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(200));
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        update::mark_healthy(&data_dir());
     }
 }
 
-fn show_loading(ui: &mut egui::Ui, error: &Option<String>, t: &i18n::Translations) {
-    screens::installing::preload_frames(ui.ctx());
-    ui.vertical_centered(|ui| {
-        ui.add_space(80.0);
-        if let Some(err) = error {
-            ui.label(
-                RichText::new(t.loading_error.replace("{error}", err))
-                    .color(Color32::from_rgb(220, 80, 80))
-                    .size(15.0),
-            );
-        } else {
-            ui.label(
-                RichText::new(t.loading)
-                    .size(16.0)
-                    .color(Color32::from_rgb(160, 160, 160)),
-            );
-            ui.add_space(16.0);
-            ui.spinner();
+impl InstallerApp {
+    /// Fenêtres communes : paramètres, langue, à propos, mise à jour.
+    fn windows(&mut self, ctx: &egui::Context) {
+        let t = self.t();
+        let tr = |k: &str| t.lang.t(k);
+
+        // Paramètres : mises à jour automatiques, journal, à propos.
+        let mut open = self.show_settings;
+        let mut check = self.settings.common.check_updates;
+        let (mut about, mut log) = (false, false);
+        ui::dialog(ctx, "settings", ui::icons::GEAR, &tr("kit.settings"), &mut open, |ui| {
+            ui::setting_row(ui, &t.lang.t("ui.check_updates"), None, |ui| {
+                let v = if check { t.value_yes.clone() } else { t.value_no.clone() };
+                ui::slider2(ui, &mut check, &v);
+            });
+        }, |ui| {
+            if ui::button(ui, &tr("kit.about"), ButtonKind::Secondary).clicked() {
+                about = true;
+            }
+            if ui::button(ui, &tr("kit.open_log"), ButtonKind::Quiet).clicked() {
+                log = true;
+            }
+        });
+        self.show_settings = open;
+        if check != self.settings.common.check_updates {
+            self.settings.common.check_updates = check;
+            self.save_settings();
         }
-    });
+        if about {
+            self.show_about = true;
+        }
+        if log {
+            if let Some(p) = logger::path() {
+                ui::open_path(&p.display().to_string());
+            }
+        }
+
+        // Langue de l'installeur (les mêmes langues de base que les programmes).
+        let languages: Vec<(String, String)> = screens::language::BASE_LANGUAGES.iter().map(|(_, s)| (s.to_string(), rusty_core::lang::language_name(i18n::PACKS, s))).collect();
+        let folder = data_dir().join("lang").display().to_string();
+        let current = i18n::stem_of(&self.state.install_options.selected_language).to_string();
+        if let Some(stem) = ui::language_window(ctx, &mut self.show_language, &tr, &current, &languages, &folder) {
+            if let Some((file, _)) = screens::language::BASE_LANGUAGES.iter().find(|(_, s)| *s == stem) {
+                self.state.install_options.selected_language = file.to_string();
+            }
+        }
+
+        let info = ui::AppInfo { name: t.app_title.clone(), description: t.app_description.clone(), version: VERSION.into() };
+        ui::about_window(ctx, &mut self.show_about, &tr, &info, LICENSE, REPOSITORY, "rusty-suite");
+
+        if let Some(v) = self.update.as_ref().map(|r| r.version.clone()) {
+            let installing = self.install_rx.is_some();
+            if ui::update_window(ctx, &mut self.show_update, &tr, &v, installing) == ui::UpdateChoice::Install && !installing {
+                self.start_self_update();
+            }
+        }
+    }
 }
 
+/// Liste les dépôts de rusty-suite, vérifie leur release et leurs langues (fil séparé).
 fn load_programs() -> Result<LoadedPrograms, String> {
     let repos = github::fetch_org_repos().map_err(|e| e.to_string())?;
-
     let mut programs = Vec::new();
     let mut all_languages: BTreeSet<String> = BTreeSet::new();
 
@@ -364,49 +476,27 @@ fn load_programs() -> Result<LoadedPrograms, String> {
                     false
                 }
             },
-            None => {
-                logger::write("main", "WARN", &format!("{}: aucune release publiee", repo.name));
-                false
-            }
+            None => false,
         };
-        let (languages, lang_folder) = github::fetch_language_files(&repo.name, &repo.default_branch)
-            .unwrap_or_else(|e| {
-                eprintln!("[suite_install][load][WARN] {}: fetch langue impossible: {e}", repo.name);
-                (Vec::new(), "langue".to_string())
-            });
-
-        for lang in &languages {
-            all_languages.insert(lang.clone());
-        }
-
+        // Les dépôts sans programme installable (bibliothèque, site) ne sont pas listés.
         let installed = paths::read_install_record(&repo.name);
+        if !installable && installed.is_none() {
+            continue;
+        }
+        let (languages, lang_folder) = github::fetch_language_files(&repo.name, &repo.default_branch).unwrap_or_else(|e| {
+            logger::write("main", "WARN", &format!("{}: langues introuvables: {e}", repo.name));
+            (Vec::new(), "lang".to_string())
+        });
+        all_languages.extend(languages.iter().cloned());
         let installed_version = installed.as_ref().map(|r| r.version.clone());
         let needs_update = match (&installed_version, &release) {
             (Some(iv), Some(rel)) => installable && iv != &rel.tag_name,
             _ => false,
         };
-
-        programs.push(ProgramEntry {
-            repo,
-            release,
-            languages,
-            lang_folder,
-            selected: installable,
-            installable,
-            installed_version,
-            needs_update,
-        });
+        programs.push(ProgramEntry { repo, release, languages, lang_folder, selected: installable, installable, installed_version, needs_update });
     }
 
     let mut common_languages: Vec<String> = all_languages.into_iter().collect();
-    common_languages.sort_by(|a, b| {
-        let a_default = a.contains(".default.");
-        let b_default = b.contains(".default.");
-        b_default.cmp(&a_default).then(a.cmp(b))
-    });
-
-    Ok(LoadedPrograms {
-        programs,
-        common_languages,
-    })
+    common_languages.sort_by(|a, b| b.contains(".default.").cmp(&a.contains(".default.")).then(a.cmp(b)));
+    Ok(LoadedPrograms { programs, common_languages })
 }

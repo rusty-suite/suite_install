@@ -195,14 +195,14 @@ fn install_single(
     if certificates::cert_exists(&cert_url) {
         set_status(&log, &name, InstallStatus::Installing(t.status_certificate.replace("{name}", &name)));
         ctx.request_repaint();
-        action(&log, &name, t.log_installing_cert);
+        action(&log, &name, t.log_installing_cert.clone());
         if let Err(e) = certificates::install_certificate(&cert_url, &name, &tmp_dir) {
             fail!(t.err_certificate.replace("{error}", &e.to_string()));
         }
     }
 
     // ── 3. Binary download (with retry) ──────────────────────────────────────
-    action(&log, &name, t.log_searching_asset);
+    action(&log, &name, t.log_searching_asset.clone());
     const MAX_RETRIES: u32 = 3;
     let exe_path = {
         let mut last_err = String::new();
@@ -242,20 +242,20 @@ fn install_single(
     set_status(&log, &name, InstallStatus::Installing(t.status_shortcuts.replace("{name}", &name)));
     ctx.request_repaint();
     if options.desktop_shortcut {
-        action(&log, &name, t.log_creating_desktop);
+        action(&log, &name, t.log_creating_desktop.clone());
         if let Err(e) = shortcuts::create_desktop_shortcut(&name, &exe_path) {
             crate::logger::write("runner", "WARN", &format!("{name}: raccourci bureau: {e}"));
         }
     }
     if options.quicklaunch_shortcut {
-        action(&log, &name, t.log_creating_start);
+        action(&log, &name, t.log_creating_start.clone());
         if let Err(e) = shortcuts::create_start_menu_shortcut(&name, &exe_path) {
             crate::logger::write("runner", "WARN", &format!("{name}: raccourci démarrer: {e}"));
         }
     }
 
     // ── 6. Install record ─────────────────────────────────────────────────────
-    action(&log, &name, t.log_writing_record);
+    action(&log, &name, t.log_writing_record.clone());
     let version = release.as_ref()
         .map(|r| r.tag_name.clone())
         .unwrap_or_else(|| "unknown".to_string());
@@ -269,7 +269,7 @@ fn install_single(
     }
 
     set_status(&log, &name, InstallStatus::Done(name.clone()));
-    action(&log, &name, t.log_install_done);
+    action(&log, &name, t.log_install_done.clone());
     ctx.request_repaint();
 }
 
@@ -308,7 +308,7 @@ fn uninstall_single(
     ctx.request_repaint();
 
     // Shortcuts
-    action(&log, &name, t.log_removing_shortcuts);
+    action(&log, &name, t.log_removing_shortcuts.clone());
     remove_shortcut_desktop(&name);
     remove_shortcut_start_menu(&name);
 
@@ -332,14 +332,14 @@ fn uninstall_single(
     }
 
     set_status(&log, &name, InstallStatus::Done(name.clone()));
-    action(&log, &name, t.log_uninstall_done);
+    action(&log, &name, t.log_uninstall_done.clone());
     ctx.request_repaint();
 }
 
 // ── Pre-check phase ───────────────────────────────────────────────────────────
 
 fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Translations, ctx: &Context) {
-    let key = t.precheck_title;
+    let key: &str = &t.precheck_title;
 
     {
         let mut l = log.lock().unwrap();
@@ -353,7 +353,7 @@ fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Transla
     }
 
     // 1. Connectivity
-    action(log, key, t.precheck_checking_conn);
+    action(log, key, t.precheck_checking_conn.clone());
     let conn_ms = match crate::github::check_connectivity() {
         Ok(ms) => {
             action(log, key, t.precheck_conn_ok.replace("{ms}", &ms.to_string()));
@@ -390,7 +390,7 @@ fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Transla
 
     // 3. Speed test + ETA
     if conn_ms.is_some() {
-        action(log, key, t.precheck_speed_test);
+        action(log, key, t.precheck_speed_test.clone());
         if let Ok(bps) = estimate_speed_bps() {
             if bps > 0 {
                 let msg = t.precheck_speed.replace("{speed}", &human_speed(bps));
@@ -492,7 +492,7 @@ fn download_binary(
 
     // SHA-256 check
     if let Some(sha_asset) = sha256_asset {
-        action(log, name, t.log_sha256_checking);
+        action(log, name, t.log_sha256_checking.clone());
         let sha_bytes = fetch_bytes(&client, &sha_asset.browser_download_url, name, None, t)?;
         let expected_hex = String::from_utf8_lossy(&sha_bytes)
             .split_whitespace().next().unwrap_or("").to_lowercase();
@@ -510,15 +510,15 @@ fn download_binary(
                 .replace("{expected}", &expected_hex)
                 .replace("{actual}", &actual_hex));
         }
-        action(log, name, t.log_sha256_ok);
+        action(log, name, t.log_sha256_ok.clone());
     } else {
-        action(log, name, t.log_no_sha256);
+        action(log, name, t.log_no_sha256.clone());
     }
 
     std::fs::write(&tmp_path, &bytes).map_err(|e| format!("{name}: écriture tmp: {e}"))?;
 
     let exe_path = if asset.name.ends_with(".zip") {
-        action(log, name, t.log_extracting_zip);
+        action(log, name, t.log_extracting_zip.clone());
         extract_zip(&tmp_path, install_dir, name).map_err(|e| format!("{name}: zip: {e}"))?
     } else {
         let dest = install_dir.join(&asset.name);

@@ -1,0 +1,145 @@
+# Rusty Suite Installer - Deutsch (Deutschland)
+lang_name = "Deutsch (Deutschland)"
+
+[ui]
+app_title = "Rusty Suite - Installationsprogramm"
+select_lang_subtitle = "Installationssprache auswählen"
+other_languages = "Weitere verfügbare Sprachen"
+continue_btn = "Weiter"
+eula_title = "Lizenz und Nutzungsbedingungen"
+eula_text = '''
+LIZENZ UND NUTZUNGSBEDINGUNGEN - RUSTY SUITE
+=============================================
+
+1. LIZENZ
+   Die Programme der Rusty Suite und dieses Installationsprogramm sind freie
+   Software, © rusty-suite, lizenziert unter der GNU General Public License,
+   Version 3 oder (nach Ihrer Wahl) jeder späteren Version (GPL-3.0-or-later).
+   Sie dürfen sie gemäss dieser Lizenz nutzen, untersuchen, weitergeben und
+   verändern: https://www.gnu.org/licenses/gpl-3.0.html
+
+2. VERANTWORTUNGSVOLLE NUTZUNG
+   Sie bleiben dafür verantwortlich, die Programme im Einklang mit dem
+   geltenden Recht zu nutzen. Dieser Hinweis schränkt die Rechte der GPL nicht ein.
+
+3. KEINE GEWÄHRLEISTUNG
+   Wie in der GPL festgelegt, werden die Programme «wie besehen» und ohne
+   jede Gewährleistung bereitgestellt. Soweit gesetzlich zulässig, haften die
+   Autoren nicht für direkte oder indirekte Schäden aus ihrer Nutzung.
+
+4. LIZENZEN DRITTER
+   Jedes Programm enthält Bibliotheken unter eigenen Open-Source-Lizenzen
+   (MIT, Apache-2.0, ...), die im jeweiligen GitHub-Repository aufgeführt sind.
+
+5. DATENSCHUTZ (DSGVO / DSG)
+   ✓ Dieses Installationsprogramm und die Programme der Rusty Suite erheben,
+     übertragen oder speichern keine personenbezogenen Daten.
+   ✓ Es gibt kein Tracking, keine Telemetrie und keine Analyse.
+   ✓ Die einzigen Netzwerkzugriffe sind: Herunterladen der Programme von
+     GitHub, Überprüfung der Zertifikate und Herunterladen der Sprachdateien.
+
+6. SPRACHOPTION
+   Das Installationsprogramm bietet bei der Installation eine Sprachauswahl an.
+   Die verfügbaren Sprachen hängen von den Übersetzungsdateien im
+   GitHub-Repository jedes Programms ab.
+   Die gewählte Sprache wird für alle installierten Programme übernommen.
+
+7. AKTUALISIERUNGEN
+   Dieses Installationsprogramm kann Updates für installierte Programme anbieten.
+   Updates werden unter derselben Lizenz verteilt.
+
+Durch Klicken auf «Akzeptieren und weiter» bestätigen Sie, dass Sie diese
+Bedingungen gelesen haben.
+'''
+eula_accept_label = "Ich habe diese Bedingungen gelesen und akzeptiere sie"
+accept_btn = "Akzeptieren und weiter"
+cancel_btn = "Abbrechen"
+tab_install = "⬇  Installieren"
+tab_uninstall = "🗑  Deinstallieren"
+select_all = "Alle auswählen"
+deselect_all = "Alle abwählen"
+n_selected = "{n}/{total} ausgewählt"
+language_label = "Sprache"
+desktop_label = "Desktop"
+start_menu_label = "Start"
+no_program_selected = "Kein Programm ausgewählt"
+install_n_programs = "{n} Programm(e) installieren"
+no_programs_installed = "Kein Rusty Suite-Programm ist installiert."
+no_programs_available = "Derzeit hat kein Programm ein herunterladbares Release."
+uninstall_warning = "Die Deinstallation löscht Dateien, Daten und Verknüpfungen dauerhaft."
+uninstall_n_programs = "{n} Programm(e) deinstallieren"
+badge_update = "AKT"
+badge_installed = "✓ installiert"
+install_done = "Installation abgeschlossen ✓"
+uninstall_done = "Deinstallation abgeschlossen ✓"
+installing = "Installation läuft…"
+uninstalling = "Deinstallation läuft…"
+summary_header = "Zusammenfassung"
+n_programs_done = "{n}/{total} Programm(e) verarbeitet"
+close_btn = "Schliessen"
+status_error = "FEHLER: {msg}"
+loading = "Programmliste wird geladen…"
+loading_error = "Fehler: {error}"
+log_starting_install = "Installation wird gestartet von Branch {branch}"
+log_creating_install_dir = "Installationsverzeichnis wird erstellt: {path}"
+log_creating_data_dir = "Datenverzeichnis wird erstellt: {path}"
+log_checking_cert = "Zertifikat wird geprüft: {url}"
+log_installing_cert = "Öffentliches Zertifikat wird installiert"
+log_searching_asset = "Windows-Asset wird gesucht und heruntergeladen"
+log_copying_lang = "Ausgewählte Sprache wird kopiert: {lang}"
+log_creating_desktop = "Desktop-Verknüpfung wird erstellt"
+log_creating_start = "Startmenü-Verknüpfung wird erstellt"
+log_writing_record = "install.json wird geschrieben"
+log_install_done = "Installation abgeschlossen"
+log_no_release = "keine Release verfügbar"
+log_no_windows_asset = "kein Windows-Asset in der Release gefunden"
+status_certificate = "Zertifikat {name}"
+status_shortcuts = "Verknüpfungen {name}"
+status_uninstalling = "Deinstallation {name}"
+err_certificate = "Zertifikat: {error}"
+err_connection = "{name}: Verbindung fehlgeschlagen ({url}): {error}"
+err_http = "{name}: HTTP {status} für {url}"
+err_read = "{name}: Lesefehler ({url}): {error}"
+err_size = "{name}: falsche Grösse (erwartet {expected} B, erhalten {actual} B)"
+err_sha256 = '''
+{name}: ungültige SHA-256
+  erwartet: {expected}
+  berechnet: {actual}'''
+err_loading_thread = "interner Fehler: der Ladevorgang wurde unerwartet beendet"
+log_asset_info = "Asset: {asset} ({size})"
+log_size_verified = "Grösse überprüft: {size}"
+log_sha256_checking = "SHA-256 wird überprüft…"
+log_sha256_ok = "SHA-256 validiert ✓"
+log_no_sha256 = "Keine .sha256-Datei vorhanden, nur Grössenprüfung"
+log_extracting_zip = "ZIP-Archiv wird entpackt"
+log_copying_to = "Wird kopiert nach {path}"
+log_starting_uninstall = "Deinstallation von {name} wird gestartet"
+log_removing = "Wird entfernt: {path}"
+log_dir_already_removed = "Installationsverzeichnis nicht gefunden (bereits entfernt): {path}"
+log_removing_shortcuts = "Verknüpfungen werden entfernt"
+log_uninstall_done = "Deinstallation abgeschlossen"
+log_cannot_remove = "⚠ Kann {path} nicht entfernen: {error}"
+log_retry_attempt = "Versuch {n}/{max}: {error}"
+log_retry_wait = "{n}s warten vor Wiederholung…"
+log_already_installed = "Bereits installiert (Version {version}), übersprungen"
+precheck_title = "Vorinstallationsprüfung"
+precheck_checking_conn = "GitHub-Verbindung wird geprüft…"
+precheck_conn_ok = "GitHub erreichbar ({ms} ms)"
+precheck_conn_failed = "GitHub nicht erreichbar: {error}"
+precheck_total_size = "Gesamtdownload: {size}"
+precheck_speed_test = "Verbindungsgeschwindigkeit wird gemessen…"
+precheck_speed = "Geschwindigkeit: {speed}"
+precheck_eta = "Geschätzte Zeit: {eta}"
+precheck_done = "Vorprüfung abgeschlossen"
+app_description = "Programme der Rusty Suite installieren und aktualisieren"
+programs_title = "Programme"
+options_title = "Optionen"
+mode_label = "Aktion"
+value_yes = "Ja"
+value_no = "Nein"
+value_accepted = "Akzeptiert"
+value_not_accepted = "Nicht akzeptiert"
+installed_folder = "Programmordner"
+data_folder = "Datenordner"
+check_updates = "Beim Start nach Updates suchen"
+err_rate_limit = "GitHub begrenzt vorübergehend die Anfragen. In einigen Minuten erneut versuchen."
