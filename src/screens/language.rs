@@ -1,145 +1,74 @@
-use crate::i18n::Translations;
-use egui::{Color32, RichText, Ui};
+//! Écran 1 — choix de la langue d'installation (et de l'installeur lui-même).
 
-/// Base languages compiled into the binary — always available regardless of GitHub content.
-/// Format matches the TOML filename convention used by installed apps.
-pub const BASE_LANGUAGES: &[(&str, &str, &str)] = &[
-    ("EN_en.default.toml", "English",  "🇬🇧"),
-    ("CH_fr.toml",          "Français", "🇨🇭"),
-    ("CH_de.toml",          "Deutsch",  "🇨🇭"),
-    ("CH_it.toml",          "Italiano", "🇨🇭"),
+use crate::i18n::{Translations, PACKS};
+use rusty_ui::{self as ui, ButtonKind, Text};
+
+/// Langues de base intégrées au binaire, toujours disponibles. Nom de fichier du pack
+/// (convention des applications installées) et stem correspondant.
+pub const BASE_LANGUAGES: [(&str, &str); 7] = [
+    ("EN_en.default.toml", "EN_en"),
+    ("FR_fr.toml", "FR_fr"),
+    ("CH_fr.toml", "CH_fr"),
+    ("DE_de.toml", "DE_de"),
+    ("CH_de.toml", "CH_de"),
+    ("IT_it.toml", "IT_it"),
+    ("CH_it.toml", "CH_it"),
 ];
 
-/// Returns true when the user clicks the continue button.
-pub fn show(ui: &mut Ui, selected: &mut String, extra_languages: &[String], t: &Translations) -> bool {
+/// Libellé d'un pack : nom de la langue pour les langues de base, sinon « xx-XX ».
+pub fn language_label(file_name: &str) -> String {
+    match BASE_LANGUAGES.iter().find(|(f, _)| *f == file_name) {
+        Some((_, stem)) => rusty_core::lang::language_name(PACKS, stem),
+        None => crate::i18n::stem_of(file_name).replace('_', "-"),
+    }
+}
+
+/// Renvoie `true` quand l'utilisateur continue.
+pub fn show(ui: &mut egui::Ui, selected: &mut String, extra_languages: &[String], t: &Translations) -> bool {
     let mut proceed = false;
-
-    let dark_mode = ui.visuals().dark_mode;
-    let text_primary = if dark_mode {
-        Color32::from_rgb(230, 230, 230)
-    } else {
-        Color32::from_rgb(20, 20, 20)
-    };
-    let text_secondary = if dark_mode {
-        Color32::from_rgb(180, 180, 180)
-    } else {
-        Color32::from_rgb(80, 80, 80)
-    };
-    let btn_idle = if dark_mode {
-        Color32::from_rgb(40, 40, 52)
-    } else {
-        Color32::from_rgb(215, 215, 228)
-    };
-    let btn_selected = Color32::from_rgb(40, 130, 40);
-
-    ui.vertical_centered(|ui| {
-        ui.add_space(18.0);
-        ui.label(
-            RichText::new(t.app_title)
-                .size(22.0)
-                .strong()
-                .color(text_primary),
-        );
-        ui.add_space(5.0);
-        ui.label(
-            RichText::new(t.select_lang_subtitle)
-                .size(13.0)
-                .color(text_secondary),
-        );
-        ui.add_space(28.0);
+    ui.label(Text::Heading.rich(&t.select_lang_subtitle).color(ui::tokens::TEXT_PRIMARY));
+    ui::card(ui, |ui| {
+        for (file, _) in BASE_LANGUAGES {
+            language_row(ui, selected, file);
+        }
     });
-
-    let avail_w = ui.available_width();
-    let btn_w = (avail_w - 48.0) / 2.0;
-    let btn_h = 80.0;
-
-    for chunk in BASE_LANGUAGES.chunks(2) {
-        ui.horizontal(|ui| {
-            ui.add_space(16.0);
-            for (code, label, flag) in chunk {
-                let is_sel = selected.as_str() == *code;
-                let fill = if is_sel { btn_selected } else { btn_idle };
-                let txt_col = if is_sel { Color32::WHITE } else { text_primary };
-
-                let content = format!("{}\n{}", flag, label);
-                let btn = egui::Button::new(RichText::new(content).size(15.0).color(txt_col))
-                    .fill(fill)
-                    .min_size(egui::vec2(btn_w, btn_h));
-
-                if ui.add(btn).clicked() {
-                    *selected = code.to_string();
-                }
-                ui.add_space(8.0);
+    let extras: Vec<&String> = extra_languages.iter().filter(|l| !BASE_LANGUAGES.iter().any(|(f, _)| f == l)).collect();
+    if !extras.is_empty() {
+        ui.label(Text::Overline.rich(&t.other_languages).color(ui::tokens::TEXT_MUTED));
+        ui.horizontal_wrapped(|ui| {
+            for file in extras {
+                language_row(ui, selected, file);
             }
         });
-        ui.add_space(8.0);
     }
-
-    // Additional languages from GitHub (exclude base languages already shown)
-    let base_codes: Vec<&str> = BASE_LANGUAGES.iter().map(|(c, _, _)| *c).collect();
-    let extras: Vec<&String> = extra_languages
-        .iter()
-        .filter(|l| !base_codes.contains(&l.as_str()))
-        .collect();
-
-    if !extras.is_empty() {
-        ui.add_space(4.0);
-        ui.separator();
-        ui.add_space(6.0);
-        ui.label(
-            RichText::new(t.other_languages)
-                .size(11.0)
-                .color(text_secondary),
-        );
-        ui.add_space(6.0);
-
-        for chunk in extras.chunks(3) {
-            ui.horizontal(|ui| {
-                ui.add_space(16.0);
-                for code in chunk {
-                    let is_sel = selected == *code;
-                    let fill = if is_sel { btn_selected } else { btn_idle };
-                    let txt_col = if is_sel { Color32::WHITE } else { text_primary };
-                    let display = language_label(code);
-                    let btn = egui::Button::new(
-                        RichText::new(display).size(13.0).color(txt_col),
-                    )
-                    .fill(fill)
-                    .min_size(egui::vec2(120.0, 36.0));
-
-                    if ui.add(btn).clicked() {
-                        *selected = code.to_string();
-                    }
-                    ui.add_space(6.0);
-                }
-            });
-            ui.add_space(6.0);
-        }
-    }
-
-    ui.add_space(20.0);
-    ui.vertical_centered(|ui| {
-        let continue_btn = egui::Button::new(
-            RichText::new(t.continue_btn)
-                .size(15.0)
-                .color(Color32::WHITE)
-                .strong(),
-        )
-        .fill(Color32::from_rgb(40, 130, 40))
-        .min_size(egui::vec2(200.0, 40.0));
-
-        if ui.add(continue_btn).clicked() {
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        if ui::button(ui, &t.continue_btn, ButtonKind::Primary).clicked() {
             proceed = true;
         }
     });
-
     proceed
 }
 
-fn language_label(file_name: &str) -> String {
-    file_name
-        .strip_suffix(".default.toml")
-        .or_else(|| file_name.strip_suffix(".toml"))
-        .unwrap_or(file_name)
-        .replace('_', "-")
+fn language_row(ui: &mut egui::Ui, selected: &mut String, file: &str) {
+    let active = selected == file;
+    ui.horizontal(|ui| {
+        let kind = if active { ButtonKind::Secondary } else { ButtonKind::Quiet };
+        if ui::button(ui, &language_label(file), kind).clicked() {
+            *selected = file.to_string();
+        }
+        if active {
+            ui.label(ui::icons::rich(ui::icons::CHECK, 16.0).color(ui::tokens::SUCCESS));
+        }
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_use_language_names() {
+        assert_eq!(language_label("CH_fr.toml"), "Français (Suisse)");
+        assert_eq!(language_label("ES_es.toml"), "ES-es");
+    }
 }

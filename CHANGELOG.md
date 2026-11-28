@@ -8,6 +8,27 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.4.0] - 2026-11-28
+
+### Ajouté
+- Interface selon la charte Rusty Suite (rusty_kit) : en-tête avec logo, bouton Langue
+  et Paramètres, barre d'état (réseau, langues, mise à jour), sliders à 2 positions,
+  barre de progression avec étapes.
+- Nouveaux logos de la suite (fenêtre, exécutable).
+- Mise à jour de l'installeur lui-même, vérifiée (SHA-256), avec retour arrière.
+- La langue choisie est écrite dans les réglages de chaque programme installé.
+- Message clair quand la limite d'appels de l'API GitHub est atteinte.
+
+### Modifié
+- Seuls les programmes installables ou déjà installés sont listés.
+- Bilan de fin exact : « Terminé avec des erreurs » et nombre de réussites / d'échecs
+  si une installation échoue.
+- Fenêtre centrée de 560 pt de haut (écran 1080p à 150 %).
+- Textes sans coches ni emoji décoratifs.
+
+### Supprimé
+- Ancienne animation WebP et capture d'écran inutilisée.
+
 ## [0.3.0] - 2026-11-28
 
 ### Modifié

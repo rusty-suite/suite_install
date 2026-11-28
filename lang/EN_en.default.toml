@@ -1,0 +1,145 @@
+# Rusty Suite Installer - English
+lang_name = "English"
+
+[ui]
+app_title = "Rusty Suite - Installer"
+select_lang_subtitle = "Select install language"
+other_languages = "Other available languages"
+continue_btn = "Continue"
+eula_title = "Licence and terms of use"
+eula_text = '''
+LICENCE AND TERMS OF USE - RUSTY SUITE
+========================================
+
+1. LICENCE
+   Rusty Suite programs and this installer are free software, © rusty-suite,
+   distributed under the GNU General Public License, version 3 or (at your
+   option) any later version (GPL-3.0-or-later).
+   You may use, study, share and modify them under the terms of that licence:
+   https://www.gnu.org/licenses/gpl-3.0.html
+
+2. RESPONSIBLE USE
+   You remain responsible for using the programs in compliance with the
+   applicable law. This reminder does not restrict the rights granted by the GPL.
+
+3. NO WARRANTY
+   As stated in the GPL, the programs are provided «as is», without any
+   warranty. To the extent permitted by law, the authors are not liable for any
+   direct or indirect damage arising from their use.
+
+4. THIRD-PARTY LICENCES
+   Each program includes libraries published under their own open-source
+   licences (MIT, Apache-2.0, ...), listed in the corresponding GitHub repository.
+
+5. DATA PROTECTION (GDPR)
+   - No personal data is collected, transmitted or stored by this installer
+     or by the Rusty Suite programs.
+   - No tracking, telemetry or analytics is implemented.
+   - The only network accesses performed are: downloading binaries from GitHub,
+     certificate verification, and downloading language files.
+
+6. LANGUAGE OPTION
+   The installer offers a language selection during installation.
+   Available languages are determined by the translation files present
+   in each program's GitHub repository.
+   The chosen language is applied to all installed programs.
+
+7. UPDATES
+   This installer may offer updates to installed programs.
+   Updates are distributed under the same licence.
+
+By clicking «Accept and continue», you confirm that you have read these terms.
+'''
+eula_accept_label = "I have read and accept these terms"
+accept_btn = "Accept and continue"
+cancel_btn = "Cancel"
+tab_install = "Install"
+tab_uninstall = "Uninstall"
+select_all = "Select all"
+deselect_all = "Deselect all"
+n_selected = "{n}/{total} selected"
+language_label = "Language"
+desktop_label = "Desktop"
+start_menu_label = "Start"
+no_program_selected = "No program selected"
+install_n_programs = "Install {n} program(s)"
+no_programs_installed = "No Rusty Suite program is installed."
+no_programs_available = "No program currently has a release available for download."
+uninstall_warning = "Uninstalling permanently deletes files, data and shortcuts."
+uninstall_n_programs = "Uninstall {n} program(s)"
+badge_update = "UPD"
+badge_installed = "installed"
+install_done = "Installation complete"
+uninstall_done = "Uninstallation complete"
+installing = "Installing…"
+uninstalling = "Uninstalling…"
+finished_with_errors = "Finished with errors"
+result_counts = "{ok} succeeded, {errors} failed. The log gives the cause."
+n_steps_done = "{n}/{total} steps done"
+close_btn = "Close"
+status_error = "Error: {msg}"
+loading = "Loading program list…"
+loading_error = "Error: {error}"
+log_starting_install = "Starting installation from branch {branch}"
+log_creating_install_dir = "Creating install directory: {path}"
+log_creating_data_dir = "Creating data directory: {path}"
+log_checking_cert = "Checking certificate: {url}"
+log_installing_cert = "Installing public certificate"
+log_searching_asset = "Searching for and downloading Windows asset"
+log_copying_lang = "Copying selected language: {lang}"
+log_creating_desktop = "Creating desktop shortcut"
+log_creating_start = "Creating Start Menu shortcut"
+log_writing_record = "Writing install.json file"
+log_install_done = "Installation complete"
+log_no_release = "no release available"
+log_no_windows_asset = "no Windows asset found in release"
+status_certificate = "Certificate {name}"
+status_shortcuts = "Shortcuts {name}"
+status_uninstalling = "Uninstalling {name}"
+err_certificate = "Certificate: {error}"
+err_connection = "{name}: connection failed ({url}): {error}"
+err_http = "{name}: HTTP {status} for {url}"
+err_read = "{name}: read error ({url}): {error}"
+err_size = "{name}: wrong size (expected {expected} B, received {actual} B)"
+err_sha256 = '''
+{name}: invalid SHA-256
+  expected: {expected}
+  computed: {actual}'''
+err_loading_thread = "internal error: the loading task stopped unexpectedly"
+log_asset_info = "Asset: {asset} ({size})"
+log_size_verified = "Size verified: {size}"
+log_sha256_checking = "Verifying SHA-256…"
+log_sha256_ok = "SHA-256 validated"
+log_no_sha256 = "No .sha256 file provided, size check only"
+log_extracting_zip = "Extracting ZIP archive"
+log_copying_to = "Copying to {path}"
+log_starting_uninstall = "Starting uninstallation of {name}"
+log_removing = "Removing {path}"
+log_dir_already_removed = "Install directory not found (already removed): {path}"
+log_removing_shortcuts = "Removing shortcuts"
+log_uninstall_done = "Uninstallation complete"
+log_cannot_remove = "Cannot remove {path}: {error}"
+log_retry_attempt = "Retry {n}/{max}: {error}"
+log_retry_wait = "Waiting {n}s before retry…"
+log_already_installed = "Already installed (version {version}), skipping"
+precheck_title = "Pre-installation check"
+precheck_checking_conn = "Checking GitHub connectivity…"
+precheck_conn_ok = "GitHub reachable ({ms} ms)"
+precheck_conn_failed = "GitHub unreachable: {error}"
+precheck_total_size = "Total to download: {size}"
+precheck_speed_test = "Measuring connection speed…"
+precheck_speed = "Speed: {speed}"
+precheck_eta = "Estimated time: {eta}"
+precheck_done = "Pre-check complete"
+app_description = "Install and update the Rusty Suite programs"
+programs_title = "Programs"
+options_title = "Options"
+mode_label = "Action"
+value_yes = "Yes"
+value_no = "No"
+value_accepted = "Accepted"
+value_not_accepted = "Not accepted"
+installed_folder = "Program folder"
+data_folder = "Data folder"
+check_updates = "Check for updates at startup"
+err_rate_limit = "GitHub temporarily limits requests. Try again in a few minutes."

@@ -36,29 +36,20 @@ struct GithubContent {
     kind: String,
 }
 
+/// Erreur renvoyée quand GitHub limite les requêtes anonymes (60 par heure) :
+/// l'interface affiche un message traduit au lieu de la réponse brute.
+pub const RATE_LIMITED: &str = "github_rate_limited";
+
 pub fn fetch_org_repos() -> anyhow::Result<Vec<GithubRepo>> {
     let client = github_client()?;
 
-    let org_url = format!("{}/orgs/{}/repos?per_page=100&type=public", API_BASE, ORG);
-    crate::logger::write("github", "INFO", &format!("GET {org_url}"));
-    let mut resp = client.get(&org_url).send()?;
-
-    let (url, source_kind) = if resp.status() == 404 {
-        let user_url = format!("{}/users/{}/repos?per_page=100&type=public", API_BASE, ORG);
-        crate::logger::write("github", "INFO", &format!(
-            "{ORG} introuvable comme organisation, tentative comme utilisateur: GET {user_url}"
-        ));
-        resp = client.get(&user_url).send()?;
-        (user_url, "utilisateur")
-    } else {
-        (org_url, "organisation")
-    };
-
+    // `/users/{nom}/repos` répond aussi bien pour un compte utilisateur que pour une
+    // organisation : une seule requête (les requêtes anonymes sont limitées).
+    let url = format!("{}/users/{}/repos?per_page=100&type=public", API_BASE, ORG);
+    crate::logger::write("github", "INFO", &format!("GET {url}"));
+    let resp = client.get(&url).send()?;
     let repos: Vec<GithubRepo> = decode_json_response(resp, &url)?;
-    crate::logger::write("github", "INFO", &format!(
-        "{} depot(s) public(s) recus pour le compte {source_kind} {ORG}",
-        repos.len()
-    ));
+    crate::logger::write("github", "INFO", &format!("{} depot(s) public(s) recus pour {ORG}", repos.len()));
 
     // exclude the installer itself, the org meta-repo, and infrastructure repos
     let excluded = ["suite_install", "rusty-suite"];
@@ -289,6 +280,10 @@ where
         body.len()
     ));
 
+    if (status.as_u16() == 403 || status.as_u16() == 429) && body.contains("rate limit") {
+        crate::logger::write("github", "WARN", &format!("Limite de requetes GitHub atteinte ({status}) pour {url}"));
+        anyhow::bail!("{RATE_LIMITED}");
+    }
     if !status.is_success() {
         let excerpt = body_excerpt(&body);
         crate::logger::write("github", "ERROR", &format!(
