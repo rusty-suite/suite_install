@@ -65,9 +65,12 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_title("Rusty Suite Installer")
-            .with_inner_size([780.0, 600.0])
+            .with_inner_size([780.0, 560.0])
             .with_min_inner_size([600.0, 460.0])
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/img/logo-app-256.png")).unwrap_or_default()),
+        // Centrée, 560 pt de haut : la fenêtre reste au-dessus de la barre des tâches
+        // sur un écran 1080p à 150 % (le centrage ignore la barre des tâches).
+        centered: true,
         ..Default::default()
     };
     eframe::run_native("Rusty Suite Installer", options, Box::new(move |cc| Ok(Box::new(InstallerApp::new(cc, rolled_back)))))
