@@ -38,16 +38,19 @@ pub fn progress(log: &[InstallLogEntry]) -> (f32, usize, usize) {
 
 /// Renvoie `true` quand l'utilisateur ferme l'installeur à la fin.
 pub fn show(ui: &mut egui::Ui, log: &[InstallLogEntry], all_done: bool, is_uninstall: bool, t: &Translations) -> bool {
-    let title = match (all_done, is_uninstall) {
-        (true, true) => &t.uninstall_done,
-        (true, false) => &t.install_done,
-        (false, true) => &t.uninstalling,
-        (false, false) => &t.installing,
+    let errors = log.iter().filter(|e| matches!(e.status, InstallStatus::Error(_))).count();
+    // Le titre ne dit « terminé » que si tout a réussi.
+    let title = match (all_done, errors > 0, is_uninstall) {
+        (true, true, _) => &t.finished_with_errors,
+        (true, false, true) => &t.uninstall_done,
+        (true, false, false) => &t.install_done,
+        (false, _, true) => &t.uninstalling,
+        (false, _, false) => &t.installing,
     };
     ui.label(Text::Heading.rich(title).color(ui::tokens::TEXT_PRIMARY));
 
     let (fraction, done, total) = progress(log);
-    let label = t.n_programs_done.replace("{n}", &done.to_string()).replace("{total}", &total.to_string());
+    let label = t.n_steps_done.replace("{n}", &done.to_string()).replace("{total}", &total.to_string());
     let bytes: u64 = log.iter().map(|e| e.bytes_done).sum();
     let right = if bytes > 0 { human_size(bytes) } else { format!("{:.0} %", fraction * 100.0) };
     // Détail de la barre : actions du programme en cours (les plus récentes en dernier).
@@ -76,12 +79,12 @@ pub fn show(ui: &mut egui::Ui, log: &[InstallLogEntry], all_done: bool, is_unins
 
     let mut close = false;
     if all_done {
-        let errors = log.iter().filter(|e| matches!(e.status, InstallStatus::Error(_))).count();
         if errors == 0 {
             ui::banner(ui, Tone::Success, title, None);
         } else {
-            let text = format!("{} : {errors}", t.summary_header);
-            ui::banner(ui, Tone::Warning, title, Some(&text));
+            let ok = log.len() - errors;
+            let text = t.result_counts.replace("{ok}", &ok.to_string()).replace("{errors}", &errors.to_string());
+            ui::banner(ui, Tone::Error, title, Some(&text));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui::button(ui, &t.close_btn, ButtonKind::Primary).clicked() {

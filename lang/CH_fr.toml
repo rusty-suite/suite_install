@@ -32,10 +32,10 @@ LICENCE ET CONDITIONS D'UTILISATION - RUSTY SUITE
    open source (MIT, Apache-2.0, ...), indiquées dans le dépôt GitHub correspondant.
 
 5. PROTECTION DES DONNÉES (RGPD / LPD)
-   ✓ Aucune donnée personnelle n'est collectée, transmise ou stockée par cet
+   - Aucune donnée personnelle n'est collectée, transmise ou stockée par cet
      installeur ni par les programmes de la Rusty Suite.
-   ✓ Aucun suivi, télémétrie ou analyse n'est mis en place.
-   ✓ Les seuls accès réseau effectués sont : le téléchargement des binaires
+   - Aucun suivi, télémétrie ou analyse n'est mis en place.
+   - Les seuls accès réseau effectués sont : le téléchargement des binaires
      depuis GitHub, la vérification des certificats et le téléchargement des
      fichiers de langue.
 
@@ -54,8 +54,8 @@ En cliquant sur « Accepter et continuer », vous confirmez avoir lu ces conditi
 eula_accept_label = "J'ai lu et j'accepte ces conditions"
 accept_btn = "Accepter et continuer"
 cancel_btn = "Annuler"
-tab_install = "⬇  Installer"
-tab_uninstall = "🗑  Désinstaller"
+tab_install = "Installer"
+tab_uninstall = "Désinstaller"
 select_all = "Tout activer"
 deselect_all = "Tout désactiver"
 n_selected = "{n}/{total} sélectionné(s)"
@@ -69,15 +69,16 @@ no_programs_available = "Aucun programme n'a actuellement de release disponible 
 uninstall_warning = "La désinstallation supprime définitivement les fichiers, données et raccourcis."
 uninstall_n_programs = "Désinstaller {n} programme(s)"
 badge_update = "MÀJ"
-badge_installed = "✓ installé"
-install_done = "Installation terminée ✓"
-uninstall_done = "Désinstallation terminée ✓"
+badge_installed = "installé"
+install_done = "Installation terminée"
+uninstall_done = "Désinstallation terminée"
 installing = "Installation en cours…"
 uninstalling = "Désinstallation en cours…"
-summary_header = "Résumé"
-n_programs_done = "{n}/{total} programme(s) traités"
+finished_with_errors = "Terminé avec des erreurs"
+result_counts = "{ok} réussi(s), {errors} en échec. Le journal indique la cause."
+n_steps_done = "{n}/{total} étapes terminées"
 close_btn = "Fermer"
-status_error = "ERREUR: {msg}"
+status_error = "Erreur : {msg}"
 loading = "Chargement de la liste des programmes…"
 loading_error = "Erreur : {error}"
 log_starting_install = "Démarrage de l'installation depuis la branche {branch}"
@@ -109,7 +110,7 @@ err_loading_thread = "erreur interne : la tâche de chargement s'est arrêtée"
 log_asset_info = "Asset: {asset} ({size})"
 log_size_verified = "Taille vérifiée: {size}"
 log_sha256_checking = "Vérification SHA-256…"
-log_sha256_ok = "SHA-256 validé ✓"
+log_sha256_ok = "SHA-256 validé"
 log_no_sha256 = "Aucun fichier .sha256 fourni, vérification de taille uniquement"
 log_extracting_zip = "Extraction de l'archive ZIP"
 log_copying_to = "Copie vers {path}"
@@ -118,7 +119,7 @@ log_removing = "Suppression de {path}"
 log_dir_already_removed = "Dossier install absent (déjà supprimé): {path}"
 log_removing_shortcuts = "Suppression des raccourcis"
 log_uninstall_done = "Désinstallation terminée"
-log_cannot_remove = "⚠ Impossible de supprimer {path}: {error}"
+log_cannot_remove = "Impossible de supprimer {path}: {error}"
 log_retry_attempt = "Tentative {n}/{max}: {error}"
 log_retry_wait = "Attente {n}s avant nouvel essai…"
 log_already_installed = "Déjà installé (version {version}), ignoré"

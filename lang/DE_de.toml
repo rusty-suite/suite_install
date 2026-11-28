@@ -32,10 +32,10 @@ LIZENZ UND NUTZUNGSBEDINGUNGEN - RUSTY SUITE
    (MIT, Apache-2.0, ...), die im jeweiligen GitHub-Repository aufgeführt sind.
 
 5. DATENSCHUTZ (DSGVO / DSG)
-   ✓ Dieses Installationsprogramm und die Programme der Rusty Suite erheben,
+   - Dieses Installationsprogramm und die Programme der Rusty Suite erheben,
      übertragen oder speichern keine personenbezogenen Daten.
-   ✓ Es gibt kein Tracking, keine Telemetrie und keine Analyse.
-   ✓ Die einzigen Netzwerkzugriffe sind: Herunterladen der Programme von
+   - Es gibt kein Tracking, keine Telemetrie und keine Analyse.
+   - Die einzigen Netzwerkzugriffe sind: Herunterladen der Programme von
      GitHub, Überprüfung der Zertifikate und Herunterladen der Sprachdateien.
 
 6. SPRACHOPTION
@@ -54,8 +54,8 @@ Bedingungen gelesen haben.
 eula_accept_label = "Ich habe diese Bedingungen gelesen und akzeptiere sie"
 accept_btn = "Akzeptieren und weiter"
 cancel_btn = "Abbrechen"
-tab_install = "⬇  Installieren"
-tab_uninstall = "🗑  Deinstallieren"
+tab_install = "Installieren"
+tab_uninstall = "Deinstallieren"
 select_all = "Alle auswählen"
 deselect_all = "Alle abwählen"
 n_selected = "{n}/{total} ausgewählt"
@@ -69,15 +69,16 @@ no_programs_available = "Derzeit hat kein Programm ein herunterladbares Release.
 uninstall_warning = "Die Deinstallation löscht Dateien, Daten und Verknüpfungen dauerhaft."
 uninstall_n_programs = "{n} Programm(e) deinstallieren"
 badge_update = "AKT"
-badge_installed = "✓ installiert"
-install_done = "Installation abgeschlossen ✓"
-uninstall_done = "Deinstallation abgeschlossen ✓"
+badge_installed = "installiert"
+install_done = "Installation abgeschlossen"
+uninstall_done = "Deinstallation abgeschlossen"
 installing = "Installation läuft…"
 uninstalling = "Deinstallation läuft…"
-summary_header = "Zusammenfassung"
-n_programs_done = "{n}/{total} Programm(e) verarbeitet"
+finished_with_errors = "Mit Fehlern beendet"
+result_counts = "{ok} erfolgreich, {errors} fehlgeschlagen. Das Protokoll nennt die Ursache."
+n_steps_done = "{n}/{total} Schritte erledigt"
 close_btn = "Schliessen"
-status_error = "FEHLER: {msg}"
+status_error = "Fehler: {msg}"
 loading = "Programmliste wird geladen…"
 loading_error = "Fehler: {error}"
 log_starting_install = "Installation wird gestartet von Branch {branch}"
@@ -109,7 +110,7 @@ err_loading_thread = "interner Fehler: der Ladevorgang wurde unerwartet beendet"
 log_asset_info = "Asset: {asset} ({size})"
 log_size_verified = "Grösse überprüft: {size}"
 log_sha256_checking = "SHA-256 wird überprüft…"
-log_sha256_ok = "SHA-256 validiert ✓"
+log_sha256_ok = "SHA-256 validiert"
 log_no_sha256 = "Keine .sha256-Datei vorhanden, nur Grössenprüfung"
 log_extracting_zip = "ZIP-Archiv wird entpackt"
 log_copying_to = "Wird kopiert nach {path}"
@@ -118,7 +119,7 @@ log_removing = "Wird entfernt: {path}"
 log_dir_already_removed = "Installationsverzeichnis nicht gefunden (bereits entfernt): {path}"
 log_removing_shortcuts = "Verknüpfungen werden entfernt"
 log_uninstall_done = "Deinstallation abgeschlossen"
-log_cannot_remove = "⚠ Kann {path} nicht entfernen: {error}"
+log_cannot_remove = "Kann {path} nicht entfernen: {error}"
 log_retry_attempt = "Versuch {n}/{max}: {error}"
 log_retry_wait = "{n}s warten vor Wiederholung…"
 log_already_installed = "Bereits installiert (Version {version}), übersprungen"

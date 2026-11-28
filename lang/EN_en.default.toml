@@ -32,10 +32,10 @@ LICENCE AND TERMS OF USE - RUSTY SUITE
    licences (MIT, Apache-2.0, ...), listed in the corresponding GitHub repository.
 
 5. DATA PROTECTION (GDPR)
-   ✓ No personal data is collected, transmitted or stored by this installer
+   - No personal data is collected, transmitted or stored by this installer
      or by the Rusty Suite programs.
-   ✓ No tracking, telemetry or analytics is implemented.
-   ✓ The only network accesses performed are: downloading binaries from GitHub,
+   - No tracking, telemetry or analytics is implemented.
+   - The only network accesses performed are: downloading binaries from GitHub,
      certificate verification, and downloading language files.
 
 6. LANGUAGE OPTION
@@ -53,8 +53,8 @@ By clicking «Accept and continue», you confirm that you have read these terms.
 eula_accept_label = "I have read and accept these terms"
 accept_btn = "Accept and continue"
 cancel_btn = "Cancel"
-tab_install = "⬇  Install"
-tab_uninstall = "🗑  Uninstall"
+tab_install = "Install"
+tab_uninstall = "Uninstall"
 select_all = "Select all"
 deselect_all = "Deselect all"
 n_selected = "{n}/{total} selected"
@@ -68,15 +68,16 @@ no_programs_available = "No program currently has a release available for downlo
 uninstall_warning = "Uninstalling permanently deletes files, data and shortcuts."
 uninstall_n_programs = "Uninstall {n} program(s)"
 badge_update = "UPD"
-badge_installed = "✓ installed"
-install_done = "Installation complete ✓"
-uninstall_done = "Uninstallation complete ✓"
+badge_installed = "installed"
+install_done = "Installation complete"
+uninstall_done = "Uninstallation complete"
 installing = "Installing…"
 uninstalling = "Uninstalling…"
-summary_header = "Summary"
-n_programs_done = "{n}/{total} program(s) processed"
+finished_with_errors = "Finished with errors"
+result_counts = "{ok} succeeded, {errors} failed. The log gives the cause."
+n_steps_done = "{n}/{total} steps done"
 close_btn = "Close"
-status_error = "ERROR: {msg}"
+status_error = "Error: {msg}"
 loading = "Loading program list…"
 loading_error = "Error: {error}"
 log_starting_install = "Starting installation from branch {branch}"
@@ -108,7 +109,7 @@ err_loading_thread = "internal error: the loading task stopped unexpectedly"
 log_asset_info = "Asset: {asset} ({size})"
 log_size_verified = "Size verified: {size}"
 log_sha256_checking = "Verifying SHA-256…"
-log_sha256_ok = "SHA-256 validated ✓"
+log_sha256_ok = "SHA-256 validated"
 log_no_sha256 = "No .sha256 file provided, size check only"
 log_extracting_zip = "Extracting ZIP archive"
 log_copying_to = "Copying to {path}"
@@ -117,7 +118,7 @@ log_removing = "Removing {path}"
 log_dir_already_removed = "Install directory not found (already removed): {path}"
 log_removing_shortcuts = "Removing shortcuts"
 log_uninstall_done = "Uninstallation complete"
-log_cannot_remove = "⚠ Cannot remove {path}: {error}"
+log_cannot_remove = "Cannot remove {path}: {error}"
 log_retry_attempt = "Retry {n}/{max}: {error}"
 log_retry_wait = "Waiting {n}s before retry…"
 log_already_installed = "Already installed (version {version}), skipping"
