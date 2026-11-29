@@ -8,6 +8,23 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Ajouté
+- Désinstallation : les données de chaque programme sont classées en « importantes » (coffres et profils
+  SSH, mots de passe enregistrés, certificats et coffres de signature, comptes et partages, profils réseau,
+  bibliothèque et styles QR, profils de vérification), « réglages/historique » (listés, faible importance)
+  et « jetables » (journaux, caches, sauvegardes de mise à jour, outils téléchargés). Les 9 programmes de la
+  suite sont couverts, anciens noms (`better_ssh`, `betterssh`, `hash_checker`) compris.
+- Le dialogue n'apparaît que si un programme a des données importantes ou des réglages : sinon le jetable
+  est supprimé en silence. Il liste chaque donnée avec sa description et sa taille, les données
+  importantes étant signalées par une icône d'avertissement.
+- Plusieurs programmes à la fois : un seul dialogue avec un choix Conserver / Supprimer par programme et
+  « Tout conserver » / « Tout supprimer » (appliquer à toutes).
+
+### Modifié
+- Choix « Conserver les données importantes » (par défaut) : les données jetables sont tout de même
+  supprimées avec le programme ; « Tout supprimer » envoie tout à la corbeille.
+- Les chemins inconnus d'un dossier de données sont traités comme importants (jamais supprimés sans demander).
+
 ## [0.5.1] - 2026-11-29
 
 ### Ajouté
