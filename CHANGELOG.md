@@ -8,6 +8,13 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Corrigé
+- Raccourcis du bureau et du menu Démarrer qui gardaient l'ancienne icône après une mise à jour :
+  l'icône est écrite explicitement (`exécutable,0`) à l'installation et à la mise à jour, puis
+  le shell est prévenu (`SHChangeNotify`, `ie4uinit -show` en dernier recours). Au démarrage,
+  l'installeur corrige aussi les programmes déjà installés. Seuls les raccourcis créés par
+  l'installeur (cible = exécutable du programme) sont modifiés.
+
 ## [0.5.0] - 2026-11-29
 
 ### Modifié

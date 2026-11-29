@@ -247,18 +247,25 @@ fn install_single(
     // ── 5. Shortcuts ──────────────────────────────────────────────────────────
     set_status(&log, &name, InstallStatus::Installing(t.status_shortcuts.replace("{name}", &name)));
     ctx.request_repaint();
+    // Chemins des raccourcis écrits ici : ils portent déjà l'icône explicite, mais le shell
+    // doit être prévenu (cache d'icônes) ; les autres raccourcis de l'installeur sont corrigés.
+    let mut created = Vec::new();
     if options.desktop_shortcut {
         action(&log, &name, t.log_creating_desktop.clone());
-        if let Err(e) = shortcuts::create_desktop_shortcut(&name, &exe_path) {
-            crate::logger::write("runner", "WARN", &format!("{name}: raccourci bureau: {e}"));
+        match shortcuts::create_desktop_shortcut(&name, &exe_path) {
+            Ok(lnk) => created.extend(lnk),
+            Err(e) => crate::logger::write("runner", "WARN", &format!("{name}: raccourci bureau: {e}")),
         }
     }
     if options.quicklaunch_shortcut {
         action(&log, &name, t.log_creating_start.clone());
-        if let Err(e) = shortcuts::create_start_menu_shortcut(&name, &exe_path) {
-            crate::logger::write("runner", "WARN", &format!("{name}: raccourci démarrer: {e}"));
+        match shortcuts::create_start_menu_shortcut(&name, &exe_path) {
+            Ok(lnk) => created.extend(lnk),
+            Err(e) => crate::logger::write("runner", "WARN", &format!("{name}: raccourci démarrer: {e}")),
         }
     }
+    // Installation comme mise à jour : l'icône de l'exécutable a pu changer.
+    shortcuts::refresh_after_install(&name, &exe_path, &created);
 
     // ── 6. Install record ─────────────────────────────────────────────────────
     action(&log, &name, t.log_writing_record.clone());
