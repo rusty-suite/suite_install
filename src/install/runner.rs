@@ -274,6 +274,9 @@ fn install_single(
         crate::logger::write("runner", "WARN", &format!("{name}: install.json: {e}"));
     }
 
+    // Le téléchargement n'est plus utile : on libère le dossier temporaire sans attendre la fermeture.
+    let _ = std::fs::remove_dir_all(&tmp_dir);
+
     set_status(&log, &name, InstallStatus::Done(name.clone()));
     action(&log, &name, t.log_install_done.clone());
     ctx.request_repaint();
@@ -448,10 +451,13 @@ fn download_binary(
     let asset = github::pick_windows_asset(&release.assets)
         .ok_or_else(|| format!("{name}: {}", t.log_no_windows_asset))?;
 
+    // Somme de contrôle : ligne du binaire dans `SHA256SUMS`, sinon fichier `<binaire>.sha256`.
+    let sums_asset = release.assets.iter().find(|a| a.name == github::SUMS_NAME);
     let sha256_asset = release.assets.iter().find(|a| {
         a.name == format!("{}.sha256", asset.name)
             || a.name == format!("{}.sha256sum", asset.name)
     });
+    let has_checksum = sums_asset.is_some() || sha256_asset.is_some();
 
     let asset_msg = t.log_asset_info
         .replace("{asset}", &asset.name)
@@ -460,7 +466,7 @@ fn download_binary(
     crate::logger::write("runner", "INFO", &format!(
         "{name}: asset='{}' size={} sha256={}",
         asset.name, human_size(asset.size),
-        sha256_asset.map(|a| a.name.as_str()).unwrap_or("absent")
+        if has_checksum { "present" } else { "absent" }
     ));
 
     let tmp_dir = paths::temp_dir(name);
@@ -497,28 +503,40 @@ fn download_binary(
     action(log, name, t.log_size_verified.replace("{size}", &human_size(actual_size)));
 
     // SHA-256 check
-    if let Some(sha_asset) = sha256_asset {
-        action(log, name, t.log_sha256_checking.clone());
-        let sha_bytes = fetch_bytes(&client, &sha_asset.browser_download_url, name, None, t)?;
-        let expected_hex = String::from_utf8_lossy(&sha_bytes)
-            .split_whitespace().next().unwrap_or("").to_lowercase();
-
-        let mut hasher = Sha256::new();
-        hasher.update(&bytes);
-        let actual_hex = hex::encode(hasher.finalize());
-
-        crate::logger::write("runner", "INFO", &format!(
-            "{name}: SHA-256 attendu={expected_hex} calculé={actual_hex}"
-        ));
-        if !expected_hex.is_empty() && actual_hex != expected_hex {
-            return Err(t.err_sha256
-                .replace("{name}", name)
-                .replace("{expected}", &expected_hex)
-                .replace("{actual}", &actual_hex));
+    let expected_hex = match (sums_asset, sha256_asset) {
+        (Some(sums), _) => {
+            action(log, name, t.log_sha256_checking.clone());
+            // Réponse déjà en mémoire (lue pour lister la release) : aucune requête de plus.
+            let reply = crate::web::text(&sums.browser_download_url)?;
+            let sums_text = reply.body.unwrap_or_default();
+            Some(crate::web::parse_sha256sums(&sums_text).into_iter()
+                .find(|(n, _)| *n == asset.name).map(|(_, h)| h).unwrap_or_default())
         }
-        action(log, name, t.log_sha256_ok.clone());
-    } else {
-        action(log, name, t.log_no_sha256.clone());
+        (None, Some(sha_asset)) => {
+            action(log, name, t.log_sha256_checking.clone());
+            let sha_bytes = fetch_bytes(&client, &sha_asset.browser_download_url, name, None, t)?;
+            Some(String::from_utf8_lossy(&sha_bytes).split_whitespace().next().unwrap_or("").to_lowercase())
+        }
+        (None, None) => None,
+    };
+    match expected_hex {
+        Some(expected_hex) => {
+            let mut hasher = Sha256::new();
+            hasher.update(&bytes);
+            let actual_hex = hex::encode(hasher.finalize());
+
+            crate::logger::write("runner", "INFO", &format!(
+                "{name}: SHA-256 attendu={expected_hex} calculé={actual_hex}"
+            ));
+            if !expected_hex.is_empty() && actual_hex != expected_hex {
+                return Err(t.err_sha256
+                    .replace("{name}", name)
+                    .replace("{expected}", &expected_hex)
+                    .replace("{actual}", &actual_hex));
+            }
+            action(log, name, t.log_sha256_ok.clone());
+        }
+        None => action(log, name, t.log_no_sha256.clone()),
     }
 
     std::fs::write(&tmp_path, &bytes).map_err(|e| format!("{name}: écriture tmp: {e}"))?;
@@ -539,20 +557,7 @@ fn download_binary(
 // ── Speed test helpers ────────────────────────────────────────────────────────
 
 fn estimate_speed_bps() -> Result<u64, String> {
-    let client = reqwest::blocking::Client::builder()
-        .user_agent("suite_install/0.1")
-        .timeout(std::time::Duration::from_secs(15))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let url = format!("https://api.github.com/orgs/{}", crate::github::ORG);
-    let start = std::time::Instant::now();
-    let resp = client.get(&url).send().map_err(|e| e.to_string())?;
-    let bytes = resp.bytes().map_err(|e| e.to_string())?;
-    let elapsed = start.elapsed();
-
-    let secs = elapsed.as_secs_f64().max(0.001);
-    Ok((bytes.len() as f64 / secs) as u64)
+    crate::web::measure_speed()
 }
 
 fn human_speed(bps: u64) -> String {

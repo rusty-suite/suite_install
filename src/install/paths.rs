@@ -18,13 +18,10 @@ pub fn appdata_dir(app_name: &str) -> PathBuf {
         .join(app_name)
 }
 
-/// %APPDATA%\rusty-suite\.tmp\<app>\
+/// Dossier temporaire d'un programme pendant l'installation : sous le dossier temporaire
+/// de l'exécution (`storage::run_temp_dir`), supprimé à la fermeture de l'installeur.
 pub fn temp_dir(app_name: &str) -> PathBuf {
-    dirs::data_dir()
-        .unwrap_or_else(|| PathBuf::from("C:\\Users\\Default\\AppData\\Roaming"))
-        .join("rusty-suite")
-        .join(".tmp")
-        .join(app_name)
+    crate::storage::run_temp_dir().join(app_name)
 }
 
 pub fn install_record_path(app_name: &str) -> PathBuf {
