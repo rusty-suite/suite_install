@@ -74,6 +74,8 @@ fn main() -> eframe::Result<()> {
         update::Startup::Normal => None,
     };
     update::mark_healthy_later(data_dir());
+    // Icônes de raccourcis restées en cache après une mise à jour : correction en arrière-plan.
+    std::thread::spawn(install::shortcuts::refresh_installed_at_startup);
 
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
