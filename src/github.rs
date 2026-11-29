@@ -1,123 +1,170 @@
-use serde::{Deserialize, Serialize};
+// =============================================================================
+// github.rs — programmes de la suite et leurs releases
+//
+// Tout passe par les points d'accès web de GitHub (voir `web.rs`), pas par l'API REST
+// limitée à 60 requêtes/heure :
+//   - liste des programmes : liste intégrée `KNOWN_REPOS` (à étendre ici quand un
+//     programme est ajouté), complétée par UN SEUL appel d'API facultatif ;
+//   - dernière release : redirection de `…/releases/latest` ;
+//   - fichiers d'une release : lus dans `SHA256SUMS` (publié avec chaque release),
+//     taille obtenue par un HEAD sur le téléchargement.
+// =============================================================================
 
-pub const ORG: &str = "rusty-suite";
-const API_BASE: &str = "https://api.github.com";
-const USER_AGENT: &str = concat!("suite_install/", env!("CARGO_PKG_VERSION"));
+use crate::web::{self, RATE_LIMITED};
+use rusty_core::update::{self, UpdateError};
+use serde::Deserialize;
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+pub use web::raw_url;
+use web::ORG;
+
+/// Programmes connus de la suite. Liste intégrée : évite de lister l'organisation par
+/// l'API à chaque lancement. Un nouveau programme s'ajoute ici (ou apparaît tout seul
+/// quand l'appel d'API facultatif réussit).
+pub const KNOWN_REPOS: &[&str] = &[
+    "rusty_bssh",
+    "rusty_hcheck",
+    "rusty_netmac",
+    "rusty_netprofile",
+    "rusty_pst",
+    "rusty_qr",
+    "rusty_seal",
+    "rusty_share",
+    "rusty_smart",
+];
+
+/// Dépôts de l'organisation qui ne sont pas des programmes installables.
+const EXCLUDED_REPOS: &[&str] = &["suite_install", "rusty-suite", "rusty_kit"];
+
+/// Branche par défaut supposée pour les dépôts de la liste intégrée.
+const DEFAULT_BRANCH: &str = "main";
+
+/// Nom du fichier de sommes de contrôle publié avec chaque release.
+pub const SUMS_NAME: &str = "SHA256SUMS";
+
+#[derive(Debug, Clone, Deserialize)]
 pub struct GithubRepo {
     pub name: String,
+    #[serde(default)]
     pub description: Option<String>,
-    pub html_url: String,
+    #[serde(default = "default_branch")]
     pub default_branch: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+fn default_branch() -> String {
+    DEFAULT_BRANCH.to_string()
+}
+
+#[derive(Debug, Clone)]
 pub struct GithubRelease {
     pub tag_name: String,
     pub assets: Vec<ReleaseAsset>,
-    #[serde(default)]
-    pub draft: bool,
-    #[serde(default)]
-    pub prerelease: bool,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone)]
 pub struct ReleaseAsset {
     pub name: String,
     pub browser_download_url: String,
+    /// 0 = taille pas encore connue (renseignée par `verify_release_installable`).
     pub size: u64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
-struct GithubContent {
-    name: String,
-    #[serde(rename = "type")]
-    kind: String,
+impl GithubRepo {
+    fn builtin(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            description: None,
+            default_branch: default_branch(),
+        }
+    }
 }
 
-/// Erreur renvoyée quand GitHub limite les requêtes anonymes (60 par heure) :
-/// l'interface affiche un message traduit au lieu de la réponse brute.
-pub const RATE_LIMITED: &str = "github_rate_limited";
-
-pub fn fetch_org_repos() -> anyhow::Result<Vec<GithubRepo>> {
-    let client = github_client()?;
-
-    // `/users/{nom}/repos` répond aussi bien pour un compte utilisateur que pour une
-    // organisation : une seule requête (les requêtes anonymes sont limitées).
-    let url = format!("{}/users/{}/repos?per_page=100&type=public", API_BASE, ORG);
-    crate::logger::write("github", "INFO", &format!("GET {url}"));
-    let resp = client.get(&url).send()?;
-    let repos: Vec<GithubRepo> = decode_json_response(resp, &url)?;
-    crate::logger::write("github", "INFO", &format!("{} depot(s) public(s) recus pour {ORG}", repos.len()));
-
-    // exclude the installer itself, the org meta-repo, and infrastructure repos
-    let excluded = ["suite_install", "rusty-suite"];
-    let filtered = repos
-        .into_iter()
-        .filter(|r| !excluded.contains(&r.name.as_str()) && !r.name.starts_with('.'))
-        .collect();
-    Ok(filtered)
+/// Fusionne la liste intégrée et celle de l'API : les données de l'API (description,
+/// branche) priment, les dépôts nouveaux sont ajoutés, les exclus sont retirés.
+pub fn merge_repos(api: Vec<GithubRepo>) -> Vec<GithubRepo> {
+    let mut repos: Vec<GithubRepo> = KNOWN_REPOS.iter().map(|n| GithubRepo::builtin(n)).collect();
+    for r in api {
+        if EXCLUDED_REPOS.contains(&r.name.as_str()) || r.name.starts_with('.') {
+            continue;
+        }
+        match repos.iter_mut().find(|k| k.name == r.name) {
+            Some(known) => *known = r,
+            None => repos.push(r),
+        }
+    }
+    repos
 }
 
+/// Liste des programmes : liste intégrée + au plus un appel d'API (échec toléré).
+pub fn fetch_org_repos() -> Vec<GithubRepo> {
+    let api = match web::api_org_repos_json().and_then(|json| serde_json::from_str::<Vec<GithubRepo>>(&json).map_err(|e| e.to_string())) {
+        Ok(repos) => repos,
+        Err(e) => {
+            crate::logger::write("github", "INFO", &format!("Liste d'API indisponible ({e}), liste intégrée utilisée"));
+            Vec::new()
+        }
+    };
+    merge_repos(api)
+}
+
+/// Fichiers d'une release d'après le contenu de `SHA256SUMS` (tailles inconnues).
+pub fn assets_from_sums(repo: &str, tag: &str, sums: &str) -> Vec<ReleaseAsset> {
+    let asset = |name: &str| ReleaseAsset {
+        name: name.to_string(),
+        browser_download_url: web::download_url(repo, tag, name),
+        size: 0,
+    };
+    let mut assets: Vec<ReleaseAsset> = web::parse_sha256sums(sums).iter().map(|(name, _)| asset(name)).collect();
+    if !assets.is_empty() {
+        assets.push(asset(SUMS_NAME));
+    }
+    assets
+}
+
+/// Dernier tag d'un programme : redirection web lue par le kit (une requête par dépôt et par
+/// processus, mise en cache par le kit).
+fn latest_tag(repo: &str) -> Result<String, UpdateError> {
+    const UA: &str = concat!("suite_install/", env!("CARGO_PKG_VERSION"));
+    // Le cache du kit garde aussi les échecs : après « Réessayer », on l'ignore pour
+    // ne pas rejouer une limite de requêtes déjà passée.
+    if web::is_retry() { update::latest_tag_fresh(ORG, repo, UA) } else { update::latest_tag(ORG, repo, UA) }
+}
+
+/// Dernière release du programme, sans API : tag lu dans la redirection de
+/// `…/releases/latest`, fichiers lus dans `SHA256SUMS`. `Ok(None)` : aucune release.
+/// `Err` : limite de requêtes GitHub (`RATE_LIMITED`) ou erreur réseau.
 pub fn fetch_latest_release(repo: &str) -> anyhow::Result<Option<GithubRelease>> {
-    let client = github_client()?;
-
-    // Try /releases/latest first
-    let url = format!("{}/repos/{}/{}/releases/latest", API_BASE, ORG, repo);
-    crate::logger::write("github", "INFO", &format!("GET {url}"));
-    let resp = client.get(&url).send()?;
-    let status = resp.status();
-
-    if status.is_success() {
-        let release: GithubRelease = decode_json_response(resp, &url)?;
-        crate::logger::write("github", "INFO", &format!(
-            "Release latest pour {repo}: {} avec {} asset(s)",
-            release.tag_name, release.assets.len()
-        ));
-        return Ok(Some(release));
-    }
-
-    // Fallback: list API — picks first non-draft release
-    drop(resp);
-    crate::logger::write("github", "INFO", &format!(
-        "Pas de release 'latest' pour {repo} ({status}), fallback liste"
-    ));
-    let list_url = format!("{}/repos/{}/{}/releases?per_page=20", API_BASE, ORG, repo);
-    crate::logger::write("github", "INFO", &format!("GET {list_url}"));
-    let resp2 = client.get(&list_url).send()?;
-
-    if !resp2.status().is_success() {
-        crate::logger::write("github", "WARN", &format!(
-            "Aucune release pour {repo} ({})", resp2.status()
-        ));
-        return Ok(None);
-    }
-
-    let releases: Vec<GithubRelease> = decode_json_response(resp2, &list_url)?;
-    // Prefer a stable release; fall back to a pre-release only if nothing else exists.
-    let mut candidates: Vec<GithubRelease> = releases.into_iter().filter(|r| !r.draft).collect();
-    let release = match candidates.iter().position(|r| !r.prerelease) {
-        Some(i) => Some(candidates.swap_remove(i)),
-        None => candidates.into_iter().next(),
+    let tag = match latest_tag(repo) {
+        Ok(tag) => tag,
+        Err(UpdateError::NoRelease) => {
+            crate::logger::write("github", "INFO", &format!("{repo}: aucune release publiée"));
+            return Ok(None);
+        }
+        Err(UpdateError::RateLimited) => {
+            web::mark_limited();
+            anyhow::bail!(RATE_LIMITED);
+        }
+        Err(e) => anyhow::bail!("{repo}: {e}"),
     };
 
-    match &release {
-        Some(r) => crate::logger::write("github", "INFO", &format!(
-            "Release fallback pour {repo}: {} avec {} asset(s)", r.tag_name, r.assets.len()
-        )),
-        None => crate::logger::write("github", "WARN", &format!(
-            "Aucune release non-draft pour {repo}"
-        )),
+    let sums = web::text(&web::download_url(repo, &tag, SUMS_NAME)).map_err(anyhow::Error::msg)?;
+    let mut assets = sums.body.as_deref().map(|b| assets_from_sums(repo, &tag, b)).unwrap_or_default();
+    // Convention de la suite : le binaire Windows s'appelle `<projet>.exe`. On le propose
+    // quand `SHA256SUMS` est absent ou ne le liste pas ; `verify_release_installable`
+    // confirme son existence.
+    if pick_windows_asset(&assets).is_none() {
+        let exe = format!("{repo}.exe");
+        assets.push(ReleaseAsset { browser_download_url: web::download_url(repo, &tag, &exe), name: exe, size: 0 });
     }
-
-    Ok(release)
+    crate::logger::write("github", "INFO", &format!("{repo}: release {tag}, {} fichier(s) connu(s)", assets.len()));
+    Ok(Some(GithubRelease { tag_name: tag, assets }))
 }
 
 /// Picks the most suitable Windows binary among the release assets.
 pub fn pick_windows_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
-    let is_checksum =
-        |n: &str| n.ends_with(".sha256") || n.ends_with(".sha256sum") || n.ends_with(".md5");
+    let is_checksum = |n: &str| {
+        let n = n.to_lowercase();
+        n.contains("sha256") || n.ends_with(".md5")
+    };
 
     assets.iter()
         .filter(|a| !is_checksum(&a.name))
@@ -142,109 +189,77 @@ pub fn pick_windows_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
         .map(|(a, _)| a)
 }
 
-/// Checks that a release really offers an installable Windows binary:
-/// a matching asset exists, is not empty, and its download URL answers.
-/// Returns `Err(reason)` describing why the release is not installable.
-pub fn verify_release_installable(repo: &str, release: &GithubRelease) -> Result<(), String> {
+/// Vérifie qu'une release offre un binaire Windows installable : le fichier existe et
+/// n'est pas vide (HEAD). Renseigne sa taille, et ajoute `<fichier>.sha256` quand il
+/// existe et que `SHA256SUMS` manque. `Err(raison)` décrit pourquoi ce n'est pas installable.
+pub fn verify_release_installable(repo: &str, release: &mut GithubRelease) -> Result<(), String> {
     let asset = pick_windows_asset(&release.assets)
-        .ok_or_else(|| format!("aucun asset Windows dans la release {}", release.tag_name))?;
+        .ok_or_else(|| format!("aucun asset Windows dans la release {}", release.tag_name))?
+        .clone();
 
-    if asset.size == 0 {
+    let reply = web::head(&asset.browser_download_url).map_err(|e| format!("asset '{}' injoignable: {e}", asset.name))?;
+    if !reply.is_success() {
+        return Err(format!("asset '{}' indisponible (HTTP {})", asset.name, reply.status));
+    }
+    if reply.content_length == Some(0) {
         return Err(format!("asset '{}' vide", asset.name));
     }
+    let size = reply.content_length.unwrap_or(0);
 
-    let client = reqwest::blocking::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    crate::logger::write("github", "INFO", &format!("HEAD {}", asset.browser_download_url));
-    let resp = client
-        .head(&asset.browser_download_url)
-        .send()
-        .map_err(|e| format!("asset '{}' injoignable: {e}", asset.name))?;
-
-    let status = resp.status();
-    if !status.is_success() {
-        return Err(format!("asset '{}' indisponible (HTTP {status})", asset.name));
+    let has_sums = release.assets.iter().any(|a| a.name == SUMS_NAME);
+    if !has_sums {
+        let sha_name = format!("{}.sha256", asset.name);
+        let sha_url = web::download_url(repo, &release.tag_name, &sha_name);
+        if web::head(&sha_url).map(|r| r.is_success()).unwrap_or(false) {
+            release.assets.push(ReleaseAsset { name: sha_name, browser_download_url: sha_url, size: 0 });
+        }
+    }
+    if let Some(a) = release.assets.iter_mut().find(|a| a.name == asset.name) {
+        a.size = size;
     }
 
-    crate::logger::write("github", "INFO", &format!(
-        "{repo}: release {} verifiee, asset '{}' disponible", release.tag_name, asset.name
-    ));
+    crate::logger::write("github", "INFO", &format!("{repo}: release {} vérifiée, asset '{}' disponible", release.tag_name, asset.name));
     Ok(())
 }
 
-/// HEAD request to api.github.com to verify connectivity. Returns latency in ms.
+/// Test de connexion (page web de l'organisation, pas l'API). Renvoie la latence en ms.
 pub fn check_connectivity() -> Result<u64, String> {
-    let client = reqwest::blocking::Client::builder()
-        .user_agent(USER_AGENT)
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let url = format!("{}/orgs/{}", API_BASE, ORG);
-    let start = std::time::Instant::now();
-    let resp = client.get(&url).send()
-        .map_err(|e| format!("connexion échouée: {e}"))?;
-    let ms = start.elapsed().as_millis() as u64;
-
-    // 200 or 404 (unauthenticated rate-limit) both confirm reachability
-    let s = resp.status();
-    if s.is_success() || s == 404 {
-        Ok(ms)
-    } else {
-        Err(format!("HTTP {s}"))
-    }
+    web::ping().map_err(|e| format!("connexion échouée: {e}"))
 }
 
-/// Returns (language_files, folder_name).
-/// Tries "langue" first (Rusty Suite convention), then "lang" as fallback.
-pub fn fetch_language_files(repo: &str, branch: &str) -> anyhow::Result<(Vec<String>, String)> {
-    let client = github_client()?;
+/// Langues proposées par un programme : cherche le dossier (`langue` puis `lang`) grâce
+/// au premier pack de `candidates`, puis teste chacun (HEAD sur raw.githubusercontent,
+/// hors quota d'API, en parallèle). Renvoie (fichiers, dossier).
+pub fn fetch_language_files(repo: &str, branch: &str, candidates: &[&str]) -> anyhow::Result<(Vec<String>, String)> {
+    let Some(anchor) = candidates.first().copied() else {
+        return Ok((Vec::new(), "langue".to_string()));
+    };
+    let exists = |folder: &str, file: &str| -> anyhow::Result<bool> {
+        let reply = web::head(&raw_url(repo, branch, &format!("{folder}/{file}"))).map_err(anyhow::Error::msg)?;
+        Ok(reply.is_success())
+    };
 
     for folder in ["langue", "lang"] {
-        let url = format!(
-            "{}/repos/{}/{}/contents/{}?ref={}",
-            API_BASE, ORG, repo, folder, branch
-        );
-        crate::logger::write("github", "INFO", &format!("GET {url}"));
-        let resp = client.get(&url).send()?;
-
-        if resp.status() == 404 {
-            crate::logger::write("github", "INFO", &format!(
-                "Dossier '{folder}' absent pour {repo}, essai suivant"
-            ));
+        if !exists(folder, anchor)? {
             continue;
         }
-
-        let contents: Vec<GithubContent> = decode_json_response(resp, &url)?;
-        let mut languages: Vec<String> = contents
-            .into_iter()
-            .filter(|entry| entry.kind == "file" && entry.name.ends_with(".toml"))
-            .map(|entry| entry.name)
-            .collect();
+        let found: Vec<anyhow::Result<bool>> = std::thread::scope(|s| {
+            let handles: Vec<_> = candidates.iter().map(|file| s.spawn(move || exists(folder, file))).collect();
+            handles.into_iter().map(|h| h.join().unwrap_or(Ok(false))).collect()
+        });
+        let mut languages = Vec::new();
+        for (file, ok) in candidates.iter().zip(found) {
+            if ok? {
+                languages.push(file.to_string());
+            }
+        }
         languages.sort();
-
-        crate::logger::write("github", "INFO", &format!(
-            "{} langue(s) trouvee(s) pour {repo} dans '{folder}': {}",
-            languages.len(),
-            languages.join(", ")
-        ));
+        crate::logger::write("github", "INFO", &format!("{repo}: {} langue(s) dans '{folder}'", languages.len()));
         return Ok((languages, folder.to_string()));
     }
 
-    crate::logger::write("github", "INFO", &format!("Aucun dossier de langue trouve pour {repo}"));
+    crate::logger::write("github", "INFO", &format!("{repo}: aucun dossier de langue trouvé"));
     Ok((Vec::new(), "langue".to_string()))
-}
-
-/// Returns the raw URL for a file at the root of a repo's default branch.
-pub fn raw_url(repo: &str, branch: &str, path: &str) -> String {
-    format!(
-        "https://raw.githubusercontent.com/{}/{}/{}/{}",
-        ORG, repo, branch, path
-    )
 }
 
 /// Check if a public certificate exists for this repo in the `certificat_public` folder.
@@ -252,62 +267,9 @@ pub fn certificate_url(repo: &str, branch: &str) -> String {
     raw_url(repo, branch, &format!("certificat_public/{}.crt", repo))
 }
 
-fn github_client() -> anyhow::Result<reqwest::blocking::Client> {
-    Ok(reqwest::blocking::Client::builder()
-        .user_agent(USER_AGENT)
-        .build()?)
-}
-
-fn decode_json_response<T>(resp: reqwest::blocking::Response, url: &str) -> anyhow::Result<T>
-where
-    T: serde::de::DeserializeOwned,
-{
-    let status = resp.status();
-    let content_type = resp
-        .headers()
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or("inconnu")
-        .to_string();
-
-    let body = resp.text().map_err(|err| {
-        crate::logger::write("github", "ERROR", &format!("Lecture du corps impossible pour {url}: {err}"));
-        anyhow::anyhow!("lecture de la reponse GitHub impossible ({status}) pour {url}: {err}")
-    })?;
-
-    crate::logger::write("github", "INFO", &format!(
-        "Reponse {status} depuis {url} (content-type: {content_type}, {} octet(s))",
-        body.len()
-    ));
-
-    if (status.as_u16() == 403 || status.as_u16() == 429) && body.contains("rate limit") {
-        crate::logger::write("github", "WARN", &format!("Limite de requetes GitHub atteinte ({status}) pour {url}"));
-        anyhow::bail!("{RATE_LIMITED}");
-    }
-    if !status.is_success() {
-        let excerpt = body_excerpt(&body);
-        crate::logger::write("github", "ERROR", &format!(
-            "Statut HTTP inattendu pour {url}: {status}; corps: {excerpt}"
-        ));
-        anyhow::bail!("GitHub a retourne {status} pour {url}: {excerpt}");
-    }
-
-    serde_json::from_str(&body).map_err(|err| {
-        let excerpt = body_excerpt(&body);
-        crate::logger::write("github", "ERROR", &format!(
-            "JSON invalide pour {url}: {err}; content-type: {content_type}; corps: {excerpt}"
-        ));
-        anyhow::anyhow!("decodage JSON impossible pour {url}: {err}. Extrait: {excerpt}")
-    })
-}
-
-fn body_excerpt(body: &str) -> String {
-    let normalized = body.split_whitespace().collect::<Vec<_>>().join(" ");
-    let mut excerpt: String = normalized.chars().take(300).collect();
-    if normalized.chars().count() > 300 {
-        excerpt.push_str("...");
-    }
-    excerpt
+/// Vrai si l'erreur vient de la limite de requêtes GitHub.
+pub fn is_rate_limited_error(err: &str) -> bool {
+    err.contains(RATE_LIMITED)
 }
 
 #[cfg(test)]
@@ -325,59 +287,85 @@ mod tests {
             asset("app-macos.zip", 10),
             asset("app-windows-x86_64.exe", 10),
             asset("app-windows-x86_64.exe.sha256", 1),
+            asset("SHA256SUMS", 1),
         ];
         assert_eq!(pick_windows_asset(&assets).unwrap().name, "app-windows-x86_64.exe");
     }
 
     #[test]
     fn no_windows_binary_means_none() {
-        let assets = vec![asset("app-linux-x86_64", 10), asset("app.sha256", 1)];
+        let assets = vec![asset("app-linux-x86_64", 10), asset("app.sha256", 1), asset("SHA256SUMS", 1)];
         assert!(pick_windows_asset(&assets).is_none());
         assert!(pick_windows_asset(&[]).is_none());
     }
 
     #[test]
-    fn release_without_windows_asset_is_not_installable() {
-        let rel = GithubRelease { tag_name: "v1".into(), assets: vec![asset("app-linux", 5)], draft: false, prerelease: false };
-        assert!(verify_release_installable("x", &rel).is_err());
+    fn sums_give_the_release_files() {
+        let sums = format!("{}  r.exe\n{}  r-linux-x86_64\n", "a".repeat(64), "b".repeat(64));
+        let assets = assets_from_sums("r", "v1.0.0", &sums);
+        let names: Vec<_> = assets.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["r.exe", "r-linux-x86_64", "SHA256SUMS"]);
+        assert_eq!(assets[0].browser_download_url, "https://github.com/rusty-suite/r/releases/download/v1.0.0/r.exe");
+        assert!(assets_from_sums("r", "v1", "vide").is_empty());
     }
 
     #[test]
-    fn empty_asset_is_not_installable() {
-        let rel = GithubRelease { tag_name: "v1".into(), assets: vec![asset("app.exe", 0)], draft: false, prerelease: false };
-        assert!(verify_release_installable("x", &rel).is_err());
+    fn builtin_list_is_used_without_api() {
+        let repos = merge_repos(Vec::new());
+        assert_eq!(repos.len(), KNOWN_REPOS.len());
+        assert!(repos.iter().all(|r| r.default_branch == "main"));
+    }
+
+    #[test]
+    fn api_list_completes_and_overrides_builtin() {
+        let repo = |name: &str, branch: &str| GithubRepo { name: name.into(), description: None, default_branch: branch.into() };
+        let api = vec![repo("rusty_qr", "dev"), repo("rusty_new", "main"), repo("suite_install", "main"), repo(".github", "main")];
+        let repos = merge_repos(api);
+        assert_eq!(repos.len(), KNOWN_REPOS.len() + 1);
+        assert_eq!(repos.iter().find(|r| r.name == "rusty_qr").unwrap().default_branch, "dev");
+        assert!(repos.iter().any(|r| r.name == "rusty_new"));
+        assert!(!repos.iter().any(|r| r.name == "suite_install" || r.name == ".github"));
+    }
+
+    #[test]
+    fn tag_is_read_from_redirect_location() {
+        assert_eq!(update::tag_from_location("https://github.com/rusty-suite/r/releases/tag/v1.2.3").as_deref(), Some("v1.2.3"));
+        // Sans release, GitHub redirige vers la liste des releases : pas de tag.
+        assert_eq!(update::tag_from_location("https://github.com/rusty-suite/r/releases"), None);
+    }
+
+    #[test]
+    fn rate_limit_error_is_recognised() {
+        assert!(is_rate_limited_error(RATE_LIMITED));
+        assert!(!is_rate_limited_error("timeout"));
     }
 
     /// Network test against the real organisation: run with `cargo test -- --ignored`.
     #[test]
     #[ignore]
     fn live_check_all_repos() {
-        let repos = fetch_org_repos().expect("repo list");
-        assert!(!repos.is_empty());
-        for repo in repos {
-            let rel = fetch_latest_release(&repo.name).expect("release request");
-            let verdict = match &rel {
-                Some(r) => verify_release_installable(&repo.name, r).map(|_| format!("OK ({})", r.tag_name)),
-                None => Err("aucune release".to_string()),
+        for repo in fetch_org_repos() {
+            let verdict = match fetch_latest_release(&repo.name) {
+                Ok(Some(mut r)) => verify_release_installable(&repo.name, &mut r).map(|_| format!("OK ({})", r.tag_name)),
+                Ok(None) => Err("aucune release".to_string()),
+                Err(e) => Err(e.to_string()),
             };
             println!("[live] {:<24} -> {:?}", repo.name, verdict);
         }
     }
 
-    /// Network test: a missing download URL must be rejected.
+    /// Network test: a missing release must be rejected.
     #[test]
     #[ignore]
     fn live_missing_asset_is_rejected() {
-        let rel = GithubRelease {
-            tag_name: "v0.0.0".into(),
+        let mut rel = GithubRelease {
+            tag_name: "does-not-exist".into(),
             assets: vec![ReleaseAsset {
-                name: "app-windows-x86_64.exe".into(),
-                browser_download_url: format!("https://github.com/{ORG}/suite_install/releases/download/does-not-exist/none.exe"),
-                size: 10,
+                name: "none.exe".into(),
+                browser_download_url: web::download_url("suite_install", "does-not-exist", "none.exe"),
+                size: 0,
             }],
-            draft: false,
-            prerelease: false,
         };
-        assert!(verify_release_installable("suite_install", &rel).is_err());
+        assert!(verify_release_installable("suite_install", &mut rel).is_err());
     }
 }

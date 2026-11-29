@@ -15,6 +15,8 @@ mod install;
 mod logger;
 mod screens;
 mod state;
+mod storage;
+mod web;
 
 use eframe::egui::{self, ViewportBuilder};
 use install::{paths, runner};
@@ -35,10 +37,12 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const LICENSE: &str = env!("CARGO_PKG_LICENSE");
 const REPOSITORY: &str = "https://github.com/rusty-suite/suite_install";
 
-/// Dossier de données portable de l'installeur (`suite_install-data` à côté de l'exécutable).
+/// Dossier de données durables de l'installeur, dans le profil de l'utilisateur
+/// (réglages, langues, journal, mise à jour) : rien n'est créé à côté de l'exécutable.
+/// Voir `storage.rs` pour l'inventaire et les raisons de ce choix.
 pub fn data_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
-    DIR.get_or_init(|| rusty_core::paths::data_dir(APP_ID)).clone()
+    DIR.get_or_init(|| storage::data_dir(APP_ID)).clone()
 }
 
 fn user_agent() -> String {
@@ -53,6 +57,15 @@ struct Settings {
 }
 
 fn main() -> eframe::Result<()> {
+    // Dossier temporaire de l'exécution (téléchargements) : supprimé quand `main` rend
+    // la main ; les restes d'une exécution interrompue sont nettoyés ici.
+    let temp_guard = storage::TempGuard::new();
+    // Ancien dossier `suite_install-data` à côté de l'exécutable : migré puis supprimé,
+    // avant l'ouverture du journal pour ne pas le recréer.
+    if let Some(legacy) = storage::legacy_dir(APP_ID) {
+        storage::migrate_legacy(&legacy, &data_dir());
+    }
+    storage::remove_legacy_downloads();
     logger::init();
     rusty_core::lang::install_local(i18n::PACKS, &data_dir(), VERSION);
     let rolled_back = match update::startup(&data_dir(), VERSION) {
@@ -73,11 +86,15 @@ fn main() -> eframe::Result<()> {
         centered: true,
         ..Default::default()
     };
-    eframe::run_native("Rusty Suite Installer", options, Box::new(move |cc| Ok(Box::new(InstallerApp::new(cc, rolled_back)))))
+    let result = eframe::run_native("Rusty Suite Installer", options, Box::new(move |cc| Ok(Box::new(InstallerApp::new(cc, rolled_back)))));
+    drop(temp_guard);
+    result
 }
 
 struct LoadedPrograms {
     programs: Vec<ProgramEntry>,
+    /// GitHub a limité les requêtes en cours de chargement : la liste est partielle.
+    rate_limited: bool,
     common_languages: Vec<String>,
 }
 
@@ -101,6 +118,8 @@ struct InstallerApp {
     update_rx: Option<Receiver<Result<Option<Release>, String>>>,
     install_rx: Option<Receiver<Result<(), String>>>,
     finished_logged: bool,
+    /// Chargement réussi, en attente de la fin de l'affichage du résultat par le logo.
+    load_done: bool,
 }
 
 impl InstallerApp {
@@ -134,6 +153,7 @@ impl InstallerApp {
             update_rx: None,
             install_rx: None,
             finished_logged: false,
+            load_done: false,
         };
         app.apply_language(&cc.egui_ctx);
         if let Some(v) = rolled_back {
@@ -186,15 +206,20 @@ impl InstallerApp {
         match handle.join().unwrap_or_else(|_| Err(t.err_loading_thread.clone())) {
             Ok(loaded) => {
                 logger::write("main", "INFO", &format!("Chargement OK: {} programme(s), {} langue(s) GitHub", loaded.programs.len(), loaded.common_languages.len()));
+                if loaded.rate_limited {
+                    // Message clair : réessayer plus tard ; les programmes déjà résolus restent installables.
+                    self.toasts.push(Tone::Warning, t.warn_rate_limit_title.clone(), t.warn_rate_limit_partial.clone());
+                }
                 self.state.programs = loaded.programs;
                 self.state.common_languages = loaded.common_languages;
-                self.state.screen = Screen::LanguageSelect;
+                // L'écran suivant s'ouvre après la pause du logo (`Logo::showing`), pour qu'on voie le succès.
+                self.load_done = true;
                 self.logo.finish(true, now);
             }
             Err(e) => {
                 logger::write("main", "ERROR", &format!("Chargement échoué: {e}"));
                 // Limite GitHub : message traduit (la réponse brute contient l'adresse IP).
-                let e = if e.contains(github::RATE_LIMITED) { t.err_rate_limit.clone() } else { e };
+                let e = if github::is_rate_limited_error(&e) { t.err_rate_limit.clone() } else { e };
                 self.state.loading_error = Some(e);
                 self.logo.finish(false, now);
             }
@@ -250,8 +275,14 @@ impl InstallerApp {
             self.online = Some(online);
             if online && self.settings.common.check_updates {
                 let (tx, rx) = mpsc::channel();
+                let dir = data_dir();
                 std::thread::spawn(move || {
-                    let _ = tx.send(update::check(APP_ID, APP_ID, VERSION, &user_agent()).map_err(|e| e.to_string()));
+                    let _ = tx.send(match update::check_throttled(&dir, APP_ID, APP_ID, VERSION, &user_agent()) {
+                        update::UpdateStatus::Available(r) => Ok(Some(r)),
+                        update::UpdateStatus::UpToDate => Ok(None),
+                        update::UpdateStatus::RateLimited => Err("limite de requêtes GitHub (mise à jour)".to_string()),
+                        update::UpdateStatus::Failed(e) => Err(e),
+                    });
                 });
                 self.update_rx = Some(rx);
             }
@@ -301,6 +332,10 @@ impl eframe::App for InstallerApp {
         let now = ctx.input(|i| i.time);
         self.zones.begin_frame(ctx);
         self.poll_loading(now);
+        if self.load_done && !self.logo.showing(now) {
+            self.load_done = false;
+            self.state.screen = Screen::LanguageSelect;
+        }
         self.poll_background(ctx);
         self.apply_language(ctx);
         let t = self.t();
@@ -388,7 +423,7 @@ impl eframe::App for InstallerApp {
         self.windows(ctx);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);
-        if matches!(self.state.screen, Screen::Loading | Screen::Installing) || self.net_rx.is_some() || self.update_rx.is_some() {
+        if matches!(self.state.screen, Screen::Loading | Screen::Installing) || self.net_rx.is_some() || self.update_rx.is_some() || self.load_done {
             ctx.request_repaint_after(std::time::Duration::from_millis(200));
         }
     }
@@ -457,21 +492,36 @@ impl InstallerApp {
     }
 }
 
-/// Liste les dépôts de rusty-suite, vérifie leur release et leurs langues (fil séparé).
+/// Liste les programmes de la suite, vérifie leur release et leurs langues (fil séparé).
+/// Si GitHub limite les requêtes en route, on s'arrête et on garde les programmes déjà
+/// résolus (`rate_limited`) ; l'erreur n'est renvoyée que si rien n'a pu être résolu.
 fn load_programs() -> Result<LoadedPrograms, String> {
-    let repos = github::fetch_org_repos().map_err(|e| e.to_string())?;
+    web::reset();
+    let repos = github::fetch_org_repos();
+    let base_languages: Vec<&str> = screens::language::BASE_LANGUAGES.iter().map(|(f, _)| *f).collect();
     let mut programs = Vec::new();
     let mut all_languages: BTreeSet<String> = BTreeSet::new();
+    let mut rate_limited = false;
 
     for repo in repos {
-        let release = match github::fetch_latest_release(&repo.name) {
+        let installed = paths::read_install_record(&repo.name);
+        if rate_limited {
+            // Limite atteinte : on ne questionne plus GitHub, mais un programme déjà installé
+            // reste listé pour pouvoir le désinstaller.
+            if installed.is_some() {
+                let installed_version = installed.map(|r| r.version);
+                programs.push(ProgramEntry { repo, release: None, languages: Vec::new(), lang_folder: "lang".into(), selected: false, installable: false, installed_version, needs_update: false });
+            }
+            continue;
+        }
+        let mut release = match github::fetch_latest_release(&repo.name) {
             Ok(r) => r,
             Err(e) => {
                 logger::write("main", "WARN", &format!("{}: lecture release impossible: {e}", repo.name));
                 None
             }
         };
-        let installable = match &release {
+        let installable = match release.as_mut() {
             Some(rel) => match github::verify_release_installable(&repo.name, rel) {
                 Ok(()) => true,
                 Err(reason) => {
@@ -481,15 +531,25 @@ fn load_programs() -> Result<LoadedPrograms, String> {
             },
             None => false,
         };
+        // Limite atteinte pendant ce dépôt : son état est incertain, on ne le liste pas
+        // comme « non installable » (sauf s'il est déjà installé).
+        if web::is_limited() {
+            rate_limited = true;
+            if installed.is_some() {
+                let installed_version = installed.map(|r| r.version);
+                programs.push(ProgramEntry { repo, release: None, languages: Vec::new(), lang_folder: "lang".into(), selected: false, installable: false, installed_version, needs_update: false });
+            }
+            continue;
+        }
         // Les dépôts sans programme installable (bibliothèque, site) ne sont pas listés.
-        let installed = paths::read_install_record(&repo.name);
         if !installable && installed.is_none() {
             continue;
         }
-        let (languages, lang_folder) = github::fetch_language_files(&repo.name, &repo.default_branch).unwrap_or_else(|e| {
+        let (languages, lang_folder) = github::fetch_language_files(&repo.name, &repo.default_branch, &base_languages).unwrap_or_else(|e| {
             logger::write("main", "WARN", &format!("{}: langues introuvables: {e}", repo.name));
             (Vec::new(), "lang".to_string())
         });
+        rate_limited = web::is_limited();
         all_languages.extend(languages.iter().cloned());
         let installed_version = installed.as_ref().map(|r| r.version.clone());
         let needs_update = match (&installed_version, &release) {
@@ -499,7 +559,10 @@ fn load_programs() -> Result<LoadedPrograms, String> {
         programs.push(ProgramEntry { repo, release, languages, lang_folder, selected: installable, installable, installed_version, needs_update });
     }
 
+    if rate_limited && !programs.iter().any(|p| p.installable) {
+        return Err(web::RATE_LIMITED.to_string());
+    }
     let mut common_languages: Vec<String> = all_languages.into_iter().collect();
     common_languages.sort_by(|a, b| b.contains(".default.").cmp(&a.contains(".default.")).then(a.cmp(b)));
-    Ok(LoadedPrograms { programs, common_languages })
+    Ok(LoadedPrograms { programs, rate_limited, common_languages })
 }

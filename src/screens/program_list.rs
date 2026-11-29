@@ -175,7 +175,7 @@ mod tests {
 
     fn entry(name: &str, installable: bool, installed: Option<&str>, selected: bool) -> ProgramEntry {
         ProgramEntry {
-            repo: GithubRepo { name: name.into(), description: None, html_url: String::new(), default_branch: "main".into() },
+            repo: GithubRepo { name: name.into(), description: None, default_branch: "main".into() },
             release: None,
             languages: Vec::new(),
             lang_folder: "lang".into(),
