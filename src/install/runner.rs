@@ -112,19 +112,20 @@ pub fn install_programs(
     });
 }
 
-pub fn uninstall_programs(names: Vec<String>, data_choice: DataChoice, log_out: Log, lang: String, ctx: Context) {
+/// `plan` : un choix sur les données par programme (voir `decisions::Decisions::plan`).
+pub fn uninstall_programs(plan: Vec<(String, DataChoice)>, log_out: Log, lang: String, ctx: Context) {
     std::thread::spawn(move || {
         let t = crate::i18n::get(&lang);
         crate::logger::write("runner", "INFO", &format!(
-            "=== Désinstallation démarrée — {} programme(s) ===", names.len()
+            "=== Désinstallation démarrée — {} programme(s) ===", plan.len()
         ));
 
         let pump = start_repaint_pump(&ctx);
 
         // Uninstall all programs in parallel.
-        let handles: Vec<_> = names
+        let handles: Vec<_> = plan
             .into_iter()
-            .map(|name| {
+            .map(|(name, data_choice)| {
                 let log  = Arc::clone(&log_out);
                 let ctx2 = ctx.clone();
                 std::thread::spawn(move || {
@@ -307,16 +308,31 @@ fn uninstall_single(
     let appdata_dir = paths::appdata_dir(&name);
     let tmp_dir     = paths::temp_dir(&name);
 
-    // Données de l'utilisateur : détectées puis supprimées (corbeille si possible) seulement si
-    // l'utilisateur l'a demandé ; par défaut elles sont conservées, intactes.
+    // Données de l'utilisateur : le jetable (journaux, caches, sauvegardes de mise à jour) part
+    // toujours avec le programme ; le reste est conservé, intact, sauf demande contraire
+    // (alors le dossier entier va à la corbeille si possible).
     let data = userdata::detect_for_app(&name, &install_dir);
     for item in &data.items {
         let shown = item.path.display().to_string();
+        let root = userdata::root_of(&item.path, &install_dir).unwrap_or_default();
         if data_choice == DataChoice::Keep {
-            action(&log, &name, t.log_data_kept.replace("{path}", &shown));
+            match userdata::purge_disposable(&root, item) {
+                Ok(removed) => {
+                    for p in removed {
+                        action(&log, &name, t.log_data_disposable.replace("{path}", &p.display().to_string()));
+                    }
+                }
+                Err(e) => {
+                    let msg = t.log_cannot_remove.replace("{path}", &shown).replace("{error}", &e.to_string());
+                    crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
+                    action(&log, &name, msg);
+                }
+            }
+            if item.path.exists() {
+                action(&log, &name, t.log_data_kept.replace("{path}", &shown));
+            }
             continue;
         }
-        let root = userdata::root_of(&item.path, &install_dir).unwrap_or_default();
         match userdata::remove_item(&root, item) {
             Ok(userdata::Removed::Trash) => action(&log, &name, t.log_data_trashed.replace("{path}", &shown)),
             Ok(userdata::Removed::Permanent) => action(&log, &name, t.log_data_deleted.replace("{path}", &shown)),
@@ -332,7 +348,7 @@ fn uninstall_single(
     action(&log, &name, t.log_removing.replace("{path}", &install_dir.display().to_string()));
     if install_dir.exists() {
         let kept: Vec<_> = if data_choice == DataChoice::Keep {
-            data.items.iter().map(|i| i.path.clone()).filter(|p| p.parent() == Some(install_dir.as_path())).collect()
+            data.items.iter().map(|i| i.path.clone()).filter(|p| p.parent() == Some(install_dir.as_path()) && p.exists()).collect()
         } else {
             Vec::new()
         };

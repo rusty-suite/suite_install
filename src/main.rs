@@ -104,6 +104,7 @@ struct LoadedPrograms {
 struct PendingUninstall {
     names: Vec<String>,
     data: Vec<install::userdata::UserData>,
+    decisions: install::decisions::Decisions,
     open: bool,
 }
 
@@ -269,32 +270,35 @@ impl InstallerApp {
             .map(|n| install::userdata::detect_for_app(n, &paths::program_files_dir(n)))
             .filter(|d| !d.items.is_empty())
             .collect();
-        if data.is_empty() {
-            self.run_uninstallation(names, install::userdata::DataChoice::default(), ctx, now);
+        let decisions = install::decisions::Decisions::new(&data);
+        if decisions.is_empty() {
+            // Rien d'important : le jetable est retiré avec le programme, sans question.
+            self.run_uninstallation(decisions.plan(&names), ctx, now);
         } else {
-            self.pending_uninstall = Some(PendingUninstall { names, data, open: true });
+            self.pending_uninstall = Some(PendingUninstall { names, data, decisions, open: true });
         }
     }
 
-    fn run_uninstallation(&mut self, names: Vec<String>, choice: install::userdata::DataChoice, ctx: egui::Context, now: f64) {
-        logger::write("main", "INFO", &format!("=== Désinstallation : {names:?} (données : {choice:?}) ==="));
+    fn run_uninstallation(&mut self, plan: Vec<(String, install::userdata::DataChoice)>, ctx: egui::Context, now: f64) {
+        let names: Vec<String> = plan.iter().map(|(n, _)| n.clone()).collect();
+        logger::write("main", "INFO", &format!("=== Désinstallation : {plan:?} ==="));
         self.state.screen = Screen::Installing;
         self.state.is_uninstall = true;
         self.finished_logged = false;
-        self.reset_log(names.clone());
+        self.reset_log(names);
         self.logo.start(now);
         let lang = self.state.install_options.selected_language.clone();
-        runner::uninstall_programs(names, choice, Arc::clone(&self.log), lang, ctx);
+        runner::uninstall_programs(plan, Arc::clone(&self.log), lang, ctx);
     }
 
     /// Dialogue des données ; lance la désinstallation une fois le choix fait.
     fn data_dialog(&mut self, ctx: &egui::Context, now: f64) {
         use screens::data_dialog::{show, Outcome};
         let Some(mut pending) = self.pending_uninstall.take() else { return };
-        match show(ctx, &mut pending.open, &pending.data, self.t()) {
+        match show(ctx, &mut pending.open, &pending.data, &mut pending.decisions, self.t()) {
             Outcome::Pending => self.pending_uninstall = Some(pending),
             Outcome::Cancelled => {}
-            Outcome::Chosen(choice) => self.run_uninstallation(pending.names, choice, ctx.clone(), now),
+            Outcome::Chosen => self.run_uninstallation(pending.decisions.plan(&pending.names), ctx.clone(), now),
         }
     }
 

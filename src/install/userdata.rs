@@ -20,12 +20,91 @@ const SUITE_DIR: &str = "rusty-suite";
 /// Suffixe du dossier de données portable à côté de l'exécutable (charte : `<nom>-data`).
 const PORTABLE_SUFFIX: &str = "-data";
 
-/// Précision affichée avec les données d'un programme (clé de langue côté interface).
+/// Importance d'une donnée à la désinstallation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DataNote {
-    /// Coffre chiffré, profils SSH, known_hosts et historique.
-    SshVault,
+pub enum Importance {
+    /// Secrets, profils, certificats, comptes… : difficile ou impossible à recréer (avertissement).
+    Important,
+    /// Réglages et historique : listés dans le dialogue, mais faciles à refaire.
+    Minor,
+    /// Journaux, caches, sauvegardes de mise à jour, outils téléchargés : supprimés avec le
+    /// programme sans rien demander.
+    Disposable,
 }
+
+/// Nature d'une donnée (clé de langue côté interface : voir `screens::data_dialog`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DataKind {
+    SshVault,
+    SshProfiles,
+    SshHostKeys,
+    /// Mots de passe enregistrés sans mot de passe maître (protégés par le système).
+    SavedPasswords,
+    SigningVaults,
+    AuditLog,
+    ShareConfig,
+    ShareTrash,
+    NetProfiles,
+    QrLibrary,
+    QrStyles,
+    HashProfiles,
+    Settings,
+    History,
+    Logs,
+    UpdateBackups,
+    Cache,
+    Tools,
+    /// Entrée inconnue : jamais supprimée sans demander (prudence).
+    Other,
+}
+
+impl DataKind {
+    pub fn importance(self) -> Importance {
+        use DataKind::*;
+        match self {
+            SshVault | SshProfiles | SshHostKeys | SavedPasswords | SigningVaults | AuditLog | ShareConfig | ShareTrash | NetProfiles | QrLibrary | QrStyles
+            | HashProfiles | Other => Importance::Important,
+            Settings | History => Importance::Minor,
+            Logs | UpdateBackups | Cache | Tools => Importance::Disposable,
+        }
+    }
+}
+
+/// Façon de reconnaître une entrée de premier niveau d'un dossier de données.
+#[derive(Debug, Clone, Copy)]
+pub enum Match {
+    /// Nom exact (insensible à la casse).
+    Name(&'static str),
+    /// Extension (sans point, insensible à la casse).
+    Ext(&'static str),
+    /// Début du nom (le nom exact du fichier n'est pas figé côté programme).
+    Prefix(&'static str),
+}
+
+/// Règle de classement : motif -> nature de la donnée.
+pub struct Rule {
+    pub pattern: Match,
+    pub kind: DataKind,
+}
+
+const fn name(n: &'static str, kind: DataKind) -> Rule {
+    Rule { pattern: Match::Name(n), kind }
+}
+const fn ext(e: &'static str, kind: DataKind) -> Rule {
+    Rule { pattern: Match::Ext(e), kind }
+}
+
+/// Règles communes à tous les programmes (fichiers écrits par `rusty_core`), appliquées
+/// APRÈS les règles propres au programme (qui ont priorité : ex. le journal d'audit de
+/// rusty_seal est un `.log` mais n'est pas jetable).
+const COMMON_RULES: &[Rule] = &[
+    name("settings.toml", DataKind::Settings),
+    name("lang_chosen.txt", DataKind::Settings),
+    ext("log", DataKind::Logs),
+    name("update", DataKind::UpdateBackups),
+    name("cache", DataKind::Cache),
+    name("tmp", DataKind::Cache),
+];
 
 /// Spécificités d'un programme. Pour en ajouter un : une ligne dans `SPECS`
 /// (anciens noms de dossiers inclus, sans suffixe `-data`).
@@ -34,32 +113,121 @@ pub struct AppDataSpec {
     /// Anciens noms utilisés avant la charte : cherchés comme `<nom>-data` à côté de
     /// l'exécutable et comme `<nom>` dans les dossiers de profil.
     pub legacy_names: &'static [&'static str],
-    pub note: Option<DataNote>,
+    /// Règles propres au programme (le reste : `COMMON_RULES`, sinon `DataKind::Other`).
+    pub rules: &'static [Rule],
 }
 
 pub const SPECS: &[AppDataSpec] = &[
-    AppDataSpec { app: "rusty_bssh", legacy_names: &["better_ssh", "betterssh"], note: Some(DataNote::SshVault) },
-    AppDataSpec { app: "rusty_hcheck", legacy_names: &["hash_checker"], note: None },
+    AppDataSpec {
+        app: "rusty_bssh",
+        legacy_names: &["better_ssh", "betterssh"],
+        rules: &[
+            name("vault.toml", DataKind::SshVault),
+            name("profiles.toml", DataKind::SshProfiles),
+            name("known_hosts", DataKind::SshHostKeys),
+            // Profil non verrouillé : clé locale (protégée par DPAPI sous Windows) qui ouvre le
+            // coffre sans mot de passe maître. La perdre rend les mots de passe illisibles.
+            Rule { pattern: Match::Name("local.key"), kind: DataKind::SavedPasswords },
+            Rule { pattern: Match::Prefix("secret"), kind: DataKind::SavedPasswords },
+            name("config.toml", DataKind::Settings),
+            name("history", DataKind::History),
+        ],
+    },
+    AppDataSpec {
+        app: "rusty_hcheck",
+        legacy_names: &["hash_checker"],
+        rules: &[name("profiles.toml", DataKind::HashProfiles)],
+    },
+    AppDataSpec {
+        app: "rusty_seal",
+        legacy_names: &[],
+        rules: &[ext("rsvc", DataKind::SigningVaults), name("vaults.json", DataKind::SigningVaults), name("audit.log", DataKind::AuditLog)],
+    },
+    AppDataSpec {
+        app: "rusty_share",
+        legacy_names: &[],
+        rules: &[name("share.toml", DataKind::ShareConfig), name("trash", DataKind::ShareTrash)],
+    },
+    AppDataSpec { app: "rusty_smart", legacy_names: &[], rules: &[name("bin", DataKind::Tools)] },
+    AppDataSpec { app: "rusty_pst", legacy_names: &[], rules: &[] },
+    AppDataSpec { app: "rusty_netmac", legacy_names: &[], rules: &[] },
+    AppDataSpec { app: "rusty_netprofile", legacy_names: &[], rules: &[name("profiles", DataKind::NetProfiles)] },
+    AppDataSpec {
+        app: "rusty_qr",
+        legacy_names: &[],
+        rules: &[
+            name("library.json", DataKind::QrLibrary),
+            name("profiles.json", DataKind::QrStyles),
+            name("logo_cache", DataKind::Cache),
+        ],
+    },
 ];
+
+fn matches(m: Match, file_name: &str) -> bool {
+    let lower = file_name.to_lowercase();
+    match m {
+        Match::Name(n) => lower == n,
+        Match::Prefix(p) => lower.starts_with(p),
+        Match::Ext(e) => Path::new(&lower).extension().is_some_and(|x| x == e),
+    }
+}
+
+/// Nature d'une entrée de premier niveau d'un dossier de données du programme `app`.
+pub fn classify(app: &str, file_name: &str) -> DataKind {
+    let specific = SPECS.iter().find(|s| s.app == app).map(|s| s.rules).unwrap_or(&[]);
+    specific
+        .iter()
+        .chain(COMMON_RULES)
+        .find(|r| matches(r.pattern, file_name))
+        .map(|r| r.kind)
+        .unwrap_or(DataKind::Other)
+}
+
+/// Une entrée de premier niveau d'un dossier de données, classée.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DataEntry {
+    pub name: String,
+    pub kind: DataKind,
+    pub size: u64,
+}
 
 /// Un dossier de données trouvé.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DataItem {
     pub path: PathBuf,
     pub size: u64,
+    /// Contenu classé (hors fichiers de l'installeur).
+    pub entries: Vec<DataEntry>,
 }
 
 /// Données d'un programme, prêtes à être présentées à l'utilisateur.
 #[derive(Debug, Clone)]
 pub struct UserData {
     pub app: String,
-    pub note: Option<DataNote>,
     pub items: Vec<DataItem>,
 }
 
 impl UserData {
-    pub fn total_size(&self) -> u64 {
-        self.items.iter().map(|i| i.size).sum()
+    /// Entrées à présenter à l'utilisateur (tout sauf le jetable), importantes en premier.
+    pub fn kept_candidates(&self) -> Vec<&DataEntry> {
+        let mut v: Vec<&DataEntry> = self.items.iter().flat_map(|i| &i.entries).filter(|e| e.kind.importance() != Importance::Disposable).collect();
+        v.sort_by_key(|e| e.kind.importance() != Importance::Important);
+        v
+    }
+
+    /// Vrai s'il y a quelque chose à demander (données importantes ou réglages).
+    pub fn needs_question(&self) -> bool {
+        !self.kept_candidates().is_empty()
+    }
+
+    #[cfg(test)]
+    pub fn has_important(&self) -> bool {
+        self.kept_candidates().iter().any(|e| e.kind.importance() == Importance::Important)
+    }
+
+    /// Taille de ce qui sera demandé (sans le jetable).
+    pub fn question_size(&self) -> u64 {
+        self.kept_candidates().iter().map(|e| e.size).sum()
     }
 }
 
@@ -94,16 +262,15 @@ fn profile_roots() -> Vec<PathBuf> {
 
 /// Cherche les données d'un programme aux emplacements habituels.
 pub fn detect_for_app(app: &str, install_dir: &Path) -> UserData {
-    let items = detect(&names_for(app), install_dir, &profile_roots());
-    UserData { app: app.to_string(), note: SPECS.iter().find(|s| s.app == app).and_then(|s| s.note), items }
+    UserData { app: app.to_string(), items: detect(app, install_dir, &profile_roots()) }
 }
 
 /// Détection pure, testable sur un arbre temporaire : `<install_dir>/<nom>-data` puis
 /// `<racine>/<nom>` pour chaque racine de profil. Seuls les dossiers sûrs et non vides
 /// (hors fichiers de l'installeur) sont renvoyés.
-pub fn detect(names: &[String], install_dir: &Path, profile_roots: &[PathBuf]) -> Vec<DataItem> {
+pub fn detect(app: &str, install_dir: &Path, profile_roots: &[PathBuf]) -> Vec<DataItem> {
     let mut candidates: Vec<(PathBuf, &Path)> = Vec::new();
-    for name in names {
+    for name in &names_for(app) {
         candidates.push((install_dir.join(format!("{name}{PORTABLE_SUFFIX}")), install_dir));
         for root in profile_roots {
             candidates.push((root.join(name), root));
@@ -117,10 +284,11 @@ pub fn detect(names: &[String], install_dir: &Path, profile_roots: &[PathBuf]) -
         if !is_safe_dir(root, &path) {
             continue;
         }
-        let size = dir_size_excluding(&path, INSTALLER_OWNED);
+        let entries = classify_entries(app, &path);
         // Un dossier qui ne contient que des fichiers de l'installeur n'est pas « des données ».
-        if has_user_content(&path) {
-            items.push(DataItem { path, size });
+        if !entries.is_empty() {
+            let size = entries.iter().map(|e| e.size).sum();
+            items.push(DataItem { path, size, entries });
         }
     }
     items
@@ -148,9 +316,16 @@ fn is_installer_owned(name: &std::ffi::OsStr) -> bool {
     INSTALLER_OWNED.iter().any(|o| name == std::ffi::OsStr::new(o))
 }
 
-/// Vrai si le dossier contient autre chose que les fichiers de l'installeur.
-fn has_user_content(dir: &Path) -> bool {
-    std::fs::read_dir(dir).map(|rd| rd.flatten().any(|e| !is_installer_owned(&e.file_name()))).unwrap_or(false)
+/// Entrées de premier niveau d'un dossier (hors fichiers de l'installeur), classées.
+fn classify_entries(app: &str, dir: &Path) -> Vec<DataEntry> {
+    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    rd.flatten()
+        .filter(|e| !is_installer_owned(&e.file_name()))
+        .map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            DataEntry { kind: classify(app, &name), size: entry_size(&e.path()), name }
+        })
+        .collect()
 }
 
 /// Taille totale d'un dossier sans suivre les liens, en ignorant les entrées de premier
@@ -194,6 +369,34 @@ pub fn remove_item(root: &Path, item: &DataItem) -> std::io::Result<Removed> {
     }
     std::fs::remove_dir_all(&item.path)?;
     Ok(Removed::Permanent)
+}
+
+/// Supprime les entrées jetables d'un dossier de données (journaux, caches, sauvegardes de
+/// mise à jour…) en gardant le reste, puis le dossier s'il est vide. Le dossier doit avoir
+/// été validé par `is_safe_dir` ; chaque entrée est un enfant direct, jamais un lien suivi.
+/// Renvoie les chemins supprimés.
+pub fn purge_disposable(root: &Path, item: &DataItem) -> std::io::Result<Vec<PathBuf>> {
+    if !is_safe_dir(root, &item.path) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "chemin refusé (hors racine ou lien)"));
+    }
+    let mut removed = Vec::new();
+    for e in item.entries.iter().filter(|e| e.kind.importance() == Importance::Disposable) {
+        // Nom issu de `read_dir` : un seul composant, mais on le revérifie par prudence.
+        if Path::new(&e.name).components().count() != 1 {
+            continue;
+        }
+        let path = item.path.join(&e.name);
+        let Ok(meta) = std::fs::symlink_metadata(&path) else { continue };
+        if meta.is_dir() && !meta.file_type().is_symlink() {
+            std::fs::remove_dir_all(&path)?;
+        } else {
+            std::fs::remove_file(&path).or_else(|_| std::fs::remove_dir(&path))?;
+        }
+        removed.push(path);
+    }
+    // Échoue (et c'est voulu) s'il reste des données ou des fichiers de l'installeur.
+    let _ = std::fs::remove_dir(&item.path);
+    Ok(removed)
 }
 
 /// Racine qui contient `path` parmi celles connues (dossier d'installation et profils).
@@ -268,7 +471,7 @@ mod tests {
         std::fs::create_dir_all(profile.join("rusty_bssh").join("lang")).unwrap();
         std::fs::write(profile.join("rusty_bssh").join("install.json"), "{}").unwrap();
 
-        let found = detect(&names_for("rusty_bssh"), &install, &[profile.clone()]);
+        let found = detect("rusty_bssh", &install, &[profile.clone()]);
         let paths: Vec<_> = found.iter().map(|i| i.path.clone()).collect();
         assert_eq!(found.len(), 3, "{paths:?}");
         assert_eq!(found.iter().map(|i| i.size).sum::<u64>(), 125);
@@ -279,7 +482,7 @@ mod tests {
     #[test]
     fn nothing_found_in_empty_tree() {
         let (base, install, profile) = tree();
-        assert!(detect(&names_for("rusty_qr"), &install, &[profile]).is_empty());
+        assert!(detect("rusty_qr", &install, &[profile]).is_empty());
         let _ = std::fs::remove_dir_all(base);
     }
 
@@ -318,8 +521,8 @@ mod tests {
             .stdout(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
         if made {
             assert!(!is_safe_dir(&install, &link), "le lien doit être refusé");
-            assert!(detect(&names_for("rusty_qr"), &install, &[]).is_empty());
-            let err = remove_item(&install, &DataItem { path: link.clone(), size: 0 });
+            assert!(detect("rusty_qr", &install, &[]).is_empty());
+            let err = remove_item(&install, &DataItem { path: link.clone(), size: 0, entries: Vec::new() });
             assert!(err.is_err());
             assert!(outside.join("precious.txt").exists(), "la cible du lien ne doit pas être touchée");
             // Nettoyage du lien sans suivre sa cible.
@@ -362,6 +565,111 @@ mod tests {
         std::fs::write(only_installer.join("install.json"), "{}").unwrap();
         clean_installer_files(&only_installer);
         assert!(!only_installer.exists());
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    /// Crée `dir/<fichier>` avec un contenu quelconque (dossiers intermédiaires inclus).
+    fn put(dir: &Path, rel: &str, bytes: usize) {
+        let p = dir.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, vec![0u8; bytes]).unwrap();
+    }
+
+    fn kinds(app: &str, files: &[&str]) -> Vec<DataKind> {
+        files.iter().map(|f| classify(app, f)).collect()
+    }
+
+    #[test]
+    fn bssh_vault_and_profiles_are_important_logs_disposable() {
+        use DataKind::*;
+        assert_eq!(
+            kinds("rusty_bssh", &["vault.toml", "profiles.toml", "known_hosts", "secrets.bin", "local.key", "config.toml", "history", "rusty_bssh.log", "rusty_bssh.1.log", "update"]),
+            vec![SshVault, SshProfiles, SshHostKeys, SavedPasswords, SavedPasswords, Settings, History, Logs, Logs, UpdateBackups]
+        );
+        assert_eq!(SshVault.importance(), Importance::Important);
+        assert_eq!(SshProfiles.importance(), Importance::Important);
+        assert_eq!(Logs.importance(), Importance::Disposable);
+        assert_eq!(Settings.importance(), Importance::Minor);
+    }
+
+    #[test]
+    fn every_app_has_a_spec_and_expected_classification() {
+        use DataKind::*;
+        assert_eq!(SPECS.len(), 9);
+        assert_eq!(kinds("rusty_seal", &["default.rsvc", "Perso.RSVC", "vaults.json", "audit.log", "rusty_seal.log"]), vec![SigningVaults, SigningVaults, SigningVaults, AuditLog, Logs]);
+        assert_eq!(kinds("rusty_share", &["share.toml", "trash", "settings.toml", "share.log"]), vec![ShareConfig, ShareTrash, Settings, Logs]);
+        assert_eq!(kinds("rusty_smart", &["bin", "settings.toml"]), vec![Tools, Settings]);
+        assert_eq!(kinds("rusty_pst", &["settings.toml", "rusty_pst.log"]), vec![Settings, Logs]);
+        assert_eq!(kinds("rusty_netmac", &["settings.toml", "update"]), vec![Settings, UpdateBackups]);
+        assert_eq!(kinds("rusty_netprofile", &["profiles", "settings.toml"]), vec![NetProfiles, Settings]);
+        assert_eq!(kinds("rusty_qr", &["library.json", "profiles.json", "logo_cache", "lang_chosen.txt"]), vec![QrLibrary, QrStyles, Cache, Settings]);
+        assert_eq!(kinds("rusty_hcheck", &["profiles.toml", "settings.toml"]), vec![HashProfiles, Settings]);
+    }
+
+    #[test]
+    fn unknown_entries_are_never_treated_as_disposable() {
+        assert_eq!(classify("rusty_qr", "mystere.dat"), DataKind::Other);
+        assert_eq!(classify("programme_inconnu", "settings.toml"), DataKind::Settings);
+        assert_eq!(DataKind::Other.importance(), Importance::Important);
+    }
+
+    #[test]
+    fn only_disposable_data_means_no_question() {
+        let (base, install, profile) = tree();
+        let dir = profile.join("rusty_bssh");
+        put(&dir, "rusty_bssh.log", 10);
+        put(&dir, "update/backup-0.1.0.bin", 50);
+        put(&dir, "install.json", 2);
+        let data = UserData { app: "rusty_bssh".into(), items: detect("rusty_bssh", &install, &[profile.clone()]) };
+        assert_eq!(data.items.len(), 1);
+        assert!(!data.needs_question() && !data.has_important());
+        // Mode « conserver » : le jetable part, le dossier (avec install.json) est nettoyé ensuite.
+        let removed = purge_disposable(&profile, &data.items[0]).unwrap();
+        assert_eq!(removed.len(), 2);
+        assert!(!dir.join("update").exists() && !dir.join("rusty_bssh.log").exists());
+        clean_installer_files(&dir);
+        assert!(!dir.exists());
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn keep_mode_removes_disposable_and_keeps_important() {
+        let (base, install, profile) = tree();
+        let dir = profile.join("rusty_bssh");
+        put(&dir, "vault.toml", 100);
+        put(&dir, "profiles.toml", 40);
+        put(&dir, "settings.toml", 5);
+        put(&dir, "rusty_bssh.log", 10);
+        put(&dir, "update/backup.bin", 50);
+        let data = UserData { app: "rusty_bssh".into(), items: detect("rusty_bssh", &install, &[profile.clone()]) };
+        assert!(data.needs_question() && data.has_important());
+        assert_eq!(data.question_size(), 145);
+        assert_eq!(data.kept_candidates()[0].kind.importance(), Importance::Important);
+        assert_eq!(data.kept_candidates().last().unwrap().kind, DataKind::Settings);
+        purge_disposable(&profile, &data.items[0]).unwrap();
+        assert!(dir.join("vault.toml").exists() && dir.join("profiles.toml").exists() && dir.join("settings.toml").exists());
+        assert!(!dir.join("rusty_bssh.log").exists() && !dir.join("update").exists());
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn legacy_names_are_classified_with_the_app_rules() {
+        let (base, install, profile) = tree();
+        put(&profile.join("betterssh"), "vault.toml", 7);
+        put(&install.join("hash_checker-data"), "profiles.toml", 3);
+        let ssh = detect("rusty_bssh", &install, &[profile.clone()]);
+        assert_eq!(ssh.len(), 1);
+        assert_eq!(ssh[0].entries[0].kind, DataKind::SshVault);
+        let hc = detect("rusty_hcheck", &install, &[profile]);
+        assert_eq!(hc[0].entries[0].kind, DataKind::HashProfiles);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn purge_refuses_unsafe_folders() {
+        let (base, install, _) = tree();
+        let item = DataItem { path: install.join("absent-data"), size: 0, entries: Vec::new() };
+        assert!(purge_disposable(&install, &item).is_err());
         let _ = std::fs::remove_dir_all(base);
     }
 }
