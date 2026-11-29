@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.5.1] - 2026-11-29
+
 ### Ajouté
 - Désinstallation : si le programme a laissé des données (dossier portable `<nom>-data`, profil
   `rusty-suite/<nom>`, anciens noms connus), un dialogue les liste avec leur taille et propose
