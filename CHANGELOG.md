@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.6.0] - 2026-11-29
+
 ### Ajouté
 - Désinstallation : les données de chaque programme sont classées en « importantes » (coffres et profils
   SSH, mots de passe enregistrés, certificats et coffres de signature, comptes et partages, profils réseau,
