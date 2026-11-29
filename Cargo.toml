@@ -25,6 +25,7 @@ zip = "2"
 open = "5"
 sha2 = "0.10"
 hex = "0.4"
+trash = "5.4.0"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"

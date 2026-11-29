@@ -1,4 +1,5 @@
 use crate::github::{self, GithubRelease};
+use crate::install::userdata::{self, DataChoice};
 use crate::install::{certificates, paths, shortcuts};
 use crate::state::{InstallLogEntry, InstallOptions, InstallStatus};
 use egui::Context;
@@ -111,7 +112,7 @@ pub fn install_programs(
     });
 }
 
-pub fn uninstall_programs(names: Vec<String>, log_out: Log, lang: String, ctx: Context) {
+pub fn uninstall_programs(names: Vec<String>, data_choice: DataChoice, log_out: Log, lang: String, ctx: Context) {
     std::thread::spawn(move || {
         let t = crate::i18n::get(&lang);
         crate::logger::write("runner", "INFO", &format!(
@@ -127,7 +128,7 @@ pub fn uninstall_programs(names: Vec<String>, log_out: Log, lang: String, ctx: C
                 let log  = Arc::clone(&log_out);
                 let ctx2 = ctx.clone();
                 std::thread::spawn(move || {
-                    uninstall_single(name, log, t, ctx2);
+                    uninstall_single(name, data_choice, log, t, ctx2);
                 })
             })
             .collect();
@@ -293,6 +294,7 @@ fn install_single(
 
 fn uninstall_single(
     name: String,
+    data_choice: DataChoice,
     log: Log,
     t: &'static crate::i18n::Translations,
     ctx: Context,
@@ -305,10 +307,37 @@ fn uninstall_single(
     let appdata_dir = paths::appdata_dir(&name);
     let tmp_dir     = paths::temp_dir(&name);
 
-    // Install dir
+    // Données de l'utilisateur : détectées puis supprimées (corbeille si possible) seulement si
+    // l'utilisateur l'a demandé ; par défaut elles sont conservées, intactes.
+    let data = userdata::detect_for_app(&name, &install_dir);
+    for item in &data.items {
+        let shown = item.path.display().to_string();
+        if data_choice == DataChoice::Keep {
+            action(&log, &name, t.log_data_kept.replace("{path}", &shown));
+            continue;
+        }
+        let root = userdata::root_of(&item.path, &install_dir).unwrap_or_default();
+        match userdata::remove_item(&root, item) {
+            Ok(userdata::Removed::Trash) => action(&log, &name, t.log_data_trashed.replace("{path}", &shown)),
+            Ok(userdata::Removed::Permanent) => action(&log, &name, t.log_data_deleted.replace("{path}", &shown)),
+            Err(e) => {
+                let msg = t.log_cannot_remove.replace("{path}", &shown).replace("{error}", &e.to_string());
+                crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
+                action(&log, &name, msg);
+            }
+        }
+    }
+
+    // Install dir : si des données portables sont conservées, on en retire tout le reste.
     action(&log, &name, t.log_removing.replace("{path}", &install_dir.display().to_string()));
     if install_dir.exists() {
-        match std::fs::remove_dir_all(&install_dir) {
+        let kept: Vec<_> = if data_choice == DataChoice::Keep {
+            data.items.iter().map(|i| i.path.clone()).filter(|p| p.parent() == Some(install_dir.as_path())).collect()
+        } else {
+            Vec::new()
+        };
+        let result = if kept.is_empty() { std::fs::remove_dir_all(&install_dir) } else { userdata::remove_dir_except(&install_dir, &kept) };
+        match result {
             Ok(_) => crate::logger::write("runner", "INFO", &format!("{name}: dossier install supprimé")),
             Err(e) => {
                 let msg = t.log_cannot_remove
@@ -332,18 +361,20 @@ fn uninstall_single(
     action(&log, &name, t.log_removing.replace("{path}", &tmp_dir.display().to_string()));
     if tmp_dir.exists() { let _ = std::fs::remove_dir_all(&tmp_dir); }
 
-    // AppData
+    // AppData : l'enregistrement d'installation et les langues copiées sont à l'installeur ;
+    // le reste (données) n'est supprimé que sur demande.
     action(&log, &name, t.log_removing.replace("{path}", &appdata_dir.display().to_string()));
     if appdata_dir.exists() {
-        match std::fs::remove_dir_all(&appdata_dir) {
-            Ok(_) => crate::logger::write("runner", "INFO", &format!("{name}: appdata supprimé")),
-            Err(e) => {
+        if data_choice == DataChoice::Delete {
+            if let Err(e) = std::fs::remove_dir_all(&appdata_dir) {
                 let msg = t.log_cannot_remove
                     .replace("{path}", &appdata_dir.display().to_string())
                     .replace("{error}", &e.to_string());
                 crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
                 action(&log, &name, msg);
             }
+        } else {
+            userdata::clean_installer_files(&appdata_dir);
         }
     }
 
