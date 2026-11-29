@@ -8,6 +8,14 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.4.1] - 2026-11-29
+
+### Modifié
+- Kit rusty_kit passé en v0.4.0.
+
+### Corrigé
+- Après une mise à jour, la nouvelle version se relance correctement (rusty_kit v0.4.0).
+
 ## [0.4.0] - 2026-11-28
 
 ### Ajouté
