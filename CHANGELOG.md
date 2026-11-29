@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.5.0] - 2026-11-29
+
 ### Modifié
 - Plus aucun dossier créé à côté de l'exécutable : réglages, langues, journal et
   sauvegarde de mise à jour vont dans le profil (`%LOCALAPPDATA%\rusty-suite\suite_install`
