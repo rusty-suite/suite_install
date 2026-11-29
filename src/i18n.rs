@@ -125,6 +125,17 @@ pub struct Translations {
     pub err_rate_limit: String,
     pub warn_rate_limit_title: String,
     pub warn_rate_limit_partial: String,
+    pub data_dialog_title: String,
+    pub data_dialog_intro: String,
+    pub data_total: String,
+    pub data_note_ssh_vault: String,
+    pub data_trash_hint: String,
+    pub data_delete_btn: String,
+    pub data_keep_btn: String,
+    pub data_cancel_btn: String,
+    pub log_data_kept: String,
+    pub log_data_trashed: String,
+    pub log_data_deleted: String,
 }
 
 impl Translations {
@@ -228,6 +239,17 @@ impl Translations {
             err_rate_limit: t("err_rate_limit"),
             warn_rate_limit_title: t("warn_rate_limit_title"),
             warn_rate_limit_partial: t("warn_rate_limit_partial"),
+            data_dialog_title: t("data_dialog_title"),
+            data_dialog_intro: t("data_dialog_intro"),
+            data_total: t("data_total"),
+            data_note_ssh_vault: t("data_note_ssh_vault"),
+            data_trash_hint: t("data_trash_hint"),
+            data_delete_btn: t("data_delete_btn"),
+            data_keep_btn: t("data_keep_btn"),
+            data_cancel_btn: t("data_cancel_btn"),
+            log_data_kept: t("log_data_kept"),
+            log_data_trashed: t("log_data_trashed"),
+            log_data_deleted: t("log_data_deleted"),
             lang,
         }
     }

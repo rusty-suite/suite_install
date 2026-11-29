@@ -8,6 +8,16 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Ajouté
+- Désinstallation : si le programme a laissé des données (dossier portable `<nom>-data`, profil
+  `rusty-suite/<nom>`, anciens noms connus), un dialogue les liste avec leur taille et propose
+  « Supprimer aussi ces données » ou « Conserver les données » (par défaut), ou d'annuler. La
+  suppression passe par la corbeille quand c'est possible, sinon elle est définitive (indiqué).
+  Seuls les dossiers listés sont touchés ; liens symboliques et jonctions sortant des dossiers sont refusés.
+
+### Modifié
+- La désinstallation conserve désormais les données de l'utilisateur par défaut (avant : tout était supprimé).
+
 ### Corrigé
 - Raccourcis du bureau et du menu Démarrer qui gardaient l'ancienne icône après une mise à jour :
   l'icône est écrite explicitement (`exécutable,0`) à l'installation et à la mise à jour, puis

@@ -100,6 +100,13 @@ struct LoadedPrograms {
     common_languages: Vec<String>,
 }
 
+/// Programmes à désinstaller et données trouvées, le temps que l'utilisateur choisisse.
+struct PendingUninstall {
+    names: Vec<String>,
+    data: Vec<install::userdata::UserData>,
+    open: bool,
+}
+
 struct InstallerApp {
     state: AppState,
     log: runner::Log,
@@ -113,6 +120,8 @@ struct InstallerApp {
     show_settings: bool,
     show_language: bool,
     show_about: bool,
+    /// Désinstallation en attente du choix de l'utilisateur sur ses données (dialogue ouvert).
+    pending_uninstall: Option<PendingUninstall>,
     show_update: bool,
     online: Option<bool>,
     net_rx: Option<Receiver<bool>>,
@@ -148,6 +157,7 @@ impl InstallerApp {
             show_settings: false,
             show_language: false,
             show_about: false,
+            pending_uninstall: None,
             show_update: false,
             online: None,
             net_rx: Some(rusty_core::net::check_in_background(user_agent())),
@@ -247,19 +257,45 @@ impl InstallerApp {
         runner::install_programs(to_install, self.state.install_options.clone(), Arc::clone(&self.log), lang, ctx);
     }
 
+    /// Point d'entrée du bouton « Désinstaller » : si des données de l'utilisateur existent,
+    /// on demande quoi en faire avant de commencer ; sinon on désinstalle directement.
     fn start_uninstallation(&mut self, ctx: egui::Context, now: f64) {
         let names: Vec<String> = self.state.programs.iter().filter(|p| p.selected && p.installed_version.is_some()).map(|p| p.repo.name.clone()).collect();
         if names.is_empty() {
             return;
         }
-        logger::write("main", "INFO", &format!("=== Désinstallation : {names:?} ==="));
+        let data: Vec<_> = names
+            .iter()
+            .map(|n| install::userdata::detect_for_app(n, &paths::program_files_dir(n)))
+            .filter(|d| !d.items.is_empty())
+            .collect();
+        if data.is_empty() {
+            self.run_uninstallation(names, install::userdata::DataChoice::default(), ctx, now);
+        } else {
+            self.pending_uninstall = Some(PendingUninstall { names, data, open: true });
+        }
+    }
+
+    fn run_uninstallation(&mut self, names: Vec<String>, choice: install::userdata::DataChoice, ctx: egui::Context, now: f64) {
+        logger::write("main", "INFO", &format!("=== Désinstallation : {names:?} (données : {choice:?}) ==="));
         self.state.screen = Screen::Installing;
         self.state.is_uninstall = true;
         self.finished_logged = false;
         self.reset_log(names.clone());
         self.logo.start(now);
         let lang = self.state.install_options.selected_language.clone();
-        runner::uninstall_programs(names, Arc::clone(&self.log), lang, ctx);
+        runner::uninstall_programs(names, choice, Arc::clone(&self.log), lang, ctx);
+    }
+
+    /// Dialogue des données ; lance la désinstallation une fois le choix fait.
+    fn data_dialog(&mut self, ctx: &egui::Context, now: f64) {
+        use screens::data_dialog::{show, Outcome};
+        let Some(mut pending) = self.pending_uninstall.take() else { return };
+        match show(ctx, &mut pending.open, &pending.data, self.t()) {
+            Outcome::Pending => self.pending_uninstall = Some(pending),
+            Outcome::Cancelled => {}
+            Outcome::Chosen(choice) => self.run_uninstallation(pending.names, choice, ctx.clone(), now),
+        }
     }
 
     fn reset_log(&self, names: Vec<String>) {
@@ -423,6 +459,7 @@ impl eframe::App for InstallerApp {
         }
 
         self.windows(ctx);
+        self.data_dialog(ctx, now);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);
         if matches!(self.state.screen, Screen::Loading | Screen::Installing) || self.net_rx.is_some() || self.update_rx.is_some() || self.load_done {
