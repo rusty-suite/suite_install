@@ -125,7 +125,9 @@ pub const SPECS: &[AppDataSpec] = &[
             name("vault.toml", DataKind::SshVault),
             name("profiles.toml", DataKind::SshProfiles),
             name("known_hosts", DataKind::SshHostKeys),
-            // Magasin de secrets du profil non verrouillé (nom exact non figé : on prend le préfixe).
+            // Profil non verrouillé : clé locale (protégée par DPAPI sous Windows) qui ouvre le
+            // coffre sans mot de passe maître. La perdre rend les mots de passe illisibles.
+            Rule { pattern: Match::Name("local.key"), kind: DataKind::SavedPasswords },
             Rule { pattern: Match::Prefix("secret"), kind: DataKind::SavedPasswords },
             name("config.toml", DataKind::Settings),
             name("history", DataKind::History),
@@ -581,8 +583,8 @@ mod tests {
     fn bssh_vault_and_profiles_are_important_logs_disposable() {
         use DataKind::*;
         assert_eq!(
-            kinds("rusty_bssh", &["vault.toml", "profiles.toml", "known_hosts", "secrets.bin", "config.toml", "history", "rusty_bssh.log", "rusty_bssh.1.log", "update"]),
-            vec![SshVault, SshProfiles, SshHostKeys, SavedPasswords, Settings, History, Logs, Logs, UpdateBackups]
+            kinds("rusty_bssh", &["vault.toml", "profiles.toml", "known_hosts", "secrets.bin", "local.key", "config.toml", "history", "rusty_bssh.log", "rusty_bssh.1.log", "update"]),
+            vec![SshVault, SshProfiles, SshHostKeys, SavedPasswords, SavedPasswords, Settings, History, Logs, Logs, UpdateBackups]
         );
         assert_eq!(SshVault.importance(), Importance::Important);
         assert_eq!(SshProfiles.importance(), Importance::Important);
