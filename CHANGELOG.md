@@ -8,6 +8,24 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.5.0] - 2026-11-29
+
+### Modifié
+- Plus aucun dossier créé à côté de l'exécutable : réglages, langues, journal et
+  sauvegarde de mise à jour vont dans le profil (`%LOCALAPPDATA%\rusty-suite\suite_install`
+  ou `~/.local/share/rusty-suite/suite_install`) ; les téléchargements vont dans un dossier
+  temporaire supprimé à la fermeture (restes d'une exécution interrompue nettoyés au démarrage).
+- L'ancien dossier `suite_install-data` est migré puis supprimé.
+- Requêtes GitHub : liste des programmes intégrée (au plus un appel d'API facultatif), dernière
+  version par redirection web, fichiers et sommes SHA-256 via `releases/download`, langues via
+  raw.githubusercontent ; chaque adresse n'est interrogée qu'une fois par exécution.
+- rusty_kit passé en v0.5.0 (vérification de mise à jour de l'installeur sans API, au plus une
+  fois par 24 h ; le logo laisse voir le résultat du chargement).
+
+### Corrigé
+- Installations qui échouaient à cause de la limite de 60 requêtes/heure de l'API GitHub.
+- Limite atteinte : message clair (réessayer plus tard), les programmes déjà vérifiés restent installables.
+
 ## [0.4.1] - 2026-11-29
 
 ### Modifié

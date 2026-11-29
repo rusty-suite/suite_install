@@ -123,6 +123,8 @@ pub struct Translations {
     pub installed_folder: String,
     pub data_folder: String,
     pub err_rate_limit: String,
+    pub warn_rate_limit_title: String,
+    pub warn_rate_limit_partial: String,
 }
 
 impl Translations {
@@ -224,6 +226,8 @@ impl Translations {
             installed_folder: t("installed_folder"),
             data_folder: t("data_folder"),
             err_rate_limit: t("err_rate_limit"),
+            warn_rate_limit_title: t("warn_rate_limit_title"),
+            warn_rate_limit_partial: t("warn_rate_limit_partial"),
             lang,
         }
     }
