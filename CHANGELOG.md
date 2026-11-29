@@ -8,7 +8,11 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
-## [0.6.0] - 2026-11-29
+## [0.6.0] - 2026-11-30
+
+### Corrigé
+- Kit rusty_kit v0.5.1 : un fichier de réglages illisible est sauvegardé avant d'être remplacé.
+- Désinstallation : la clé locale `local.key` de rusty_bssh (mots de passe d'un profil non verrouillé) compte parmi les données importantes.
 
 ### Ajouté
 - Désinstallation : les données de chaque programme sont classées en « importantes » (coffres et profils
