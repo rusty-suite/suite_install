@@ -596,12 +596,13 @@ fn load_programs() -> Result<LoadedPrograms, String> {
         all_languages.extend(languages.iter().cloned());
         let installed_version = installed.as_ref().map(|r| r.version.clone());
         let needs_update = match (&installed_version, &release) {
-            (Some(iv), Some(rel)) => installable && iv != &rel.tag_name,
+            (Some(iv), Some(rel)) => installable && state::is_newer(&rel.tag_name, iv),
             _ => false,
         };
         programs.push(ProgramEntry { repo, release, languages, lang_folder, selected: installable, installable, installed_version, needs_update });
     }
 
+    state::default_selection(&mut programs);
     if rate_limited && !programs.iter().any(|p| p.installable) {
         return Err(web::RATE_LIMITED.to_string());
     }

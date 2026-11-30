@@ -8,6 +8,17 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Ajouté
+- Détection des programmes qui ne sont pas à jour : bandeau « N programme(s) à mettre à jour »
+  avec le bouton « Tout mettre à jour », ou « Tous vos programmes sont à jour ».
+- Liste séparée en « Programmes installés » et « Autres programmes disponibles » (à activer
+  selon vos besoins).
+
+### Modifié
+- Seules les mises à jour sont présélectionnées (tout, lors d'une première installation).
+- Comparaison numérique des versions : une version installée plus récente n'est plus
+  proposée comme mise à jour.
+
 ## [0.7.0] - 2026-11-30
 
 ### Ajouté

@@ -31,6 +31,44 @@ pub struct ProgramEntry {
     pub needs_update: bool,
 }
 
+impl ProgramEntry {
+    pub fn is_installed(&self) -> bool {
+        self.installed_version.is_some()
+    }
+}
+
+/// Numéros d'une version « v1.2.3 » (suffixe « -beta » ignoré) ; None si illisible.
+fn version_numbers(v: &str) -> Option<Vec<u64>> {
+    let v = v.trim().trim_start_matches(['v', 'V']);
+    let core = v.split(['-', '+']).next()?;
+    core.split('.').map(|n| n.parse().ok()).collect()
+}
+
+/// true si la version publiée est plus récente que la version installée. Une version
+/// installée plus récente (préversion, compilation locale) n'est pas une mise à jour ;
+/// si l'une des deux est illisible, toute différence compte comme une mise à jour.
+pub fn is_newer(available: &str, installed: &str) -> bool {
+    match (version_numbers(available), version_numbers(installed)) {
+        (Some(mut a), Some(mut i)) => {
+            let n = a.len().max(i.len());
+            a.resize(n, 0);
+            i.resize(n, 0);
+            a > i
+        }
+        _ => available.trim() != installed.trim(),
+    }
+}
+
+/// Sélection proposée à l'ouverture de la liste : seulement les programmes à mettre à
+/// jour (les autres s'activent à la demande). Premier passage, rien d'installé : tous
+/// les programmes installables sont proposés.
+pub fn default_selection(programs: &mut [ProgramEntry]) {
+    let first_install = !programs.iter().any(ProgramEntry::is_installed);
+    for p in programs.iter_mut() {
+        p.selected = p.installable && (p.needs_update || (first_install && !p.is_installed()));
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct InstallOptions {
     pub desktop_shortcut: bool,
@@ -91,5 +129,49 @@ impl Default for AppState {
             loading_error: None,
             is_uninstall: false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::github::GithubRepo;
+
+    fn entry(installable: bool, installed: Option<&str>, needs_update: bool) -> ProgramEntry {
+        ProgramEntry {
+            repo: GithubRepo { name: "p".into(), description: None, default_branch: "main".into() },
+            release: None,
+            languages: Vec::new(),
+            lang_folder: "lang".into(),
+            selected: false,
+            installable,
+            installed_version: installed.map(str::to_owned),
+            needs_update,
+        }
+    }
+
+    #[test]
+    fn versions_compare_numerically() {
+        assert!(is_newer("v0.10.0", "v0.9.3"));
+        assert!(is_newer("v0.7.1", "0.7.0"));
+        assert!(is_newer("v1.0", "v0.9.9"));
+        assert!(!is_newer("v0.7.0", "v0.7.0"));
+        assert!(!is_newer("v0.7.0", "v0.8.0"), "version installée plus récente");
+        assert!(!is_newer("v1.2.0", "v1.2"));
+        assert!(is_newer("nightly", "v1.0.0"), "illisible et différent");
+    }
+
+    #[test]
+    fn only_updates_are_preselected() {
+        let mut p = vec![entry(true, Some("v1"), true), entry(true, Some("v2"), false), entry(true, None, false), entry(false, Some("v1"), false)];
+        default_selection(&mut p);
+        assert_eq!(p.iter().map(|e| e.selected).collect::<Vec<_>>(), vec![true, false, false, false]);
+    }
+
+    #[test]
+    fn first_install_preselects_everything_installable() {
+        let mut p = vec![entry(true, None, false), entry(false, None, false), entry(true, None, false)];
+        default_selection(&mut p);
+        assert_eq!(p.iter().map(|e| e.selected).collect::<Vec<_>>(), vec![true, false, true]);
     }
 }
