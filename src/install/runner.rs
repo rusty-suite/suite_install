@@ -167,6 +167,8 @@ fn install_single(
     }
 
     // ── Start ─────────────────────────────────────────────────────────────────
+    // Mise à jour d'un programme déjà installé : les raccourcis suivent `shortcut_mode`.
+    let was_installed = paths::read_install_record(&name).is_some();
     action(&log, &name, t.log_starting_install.replace("{branch}", &branch));
     set_status(&log, &name, InstallStatus::Downloading(name.clone()));
     ctx.request_repaint();
@@ -252,22 +254,34 @@ fn install_single(
     // Chemins des raccourcis écrits ici : ils portent déjà l'icône explicite, mais le shell
     // doit être prévenu (cache d'icônes) ; les autres raccourcis de l'installeur sont corrigés.
     let mut created = Vec::new();
-    if options.desktop_shortcut {
+    // Raccourcis existants qui lancent ce programme, même déplacés ou renommés.
+    let found = shortcuts::for_exe(&shortcuts::scan(), &exe_path);
+    let (desktop_root, start_root) = shortcuts::roots();
+    let has = |place| found.iter().any(|f| shortcuts::place_of(&f.lnk, desktop_root.as_deref(), start_root.as_deref()) == place);
+    let plan = shortcut_plan(was_installed, options.shortcut_mode, (options.desktop_shortcut, options.quicklaunch_shortcut), (has(shortcuts::Place::Desktop), has(shortcuts::Place::StartMenu)));
+    if !found.is_empty() {
+        action(&log, &name, t.log_shortcuts_found.replace("{n}", &found.len().to_string()));
+    }
+    if plan.desktop {
         action(&log, &name, t.log_creating_desktop.clone());
         match shortcuts::create_desktop_shortcut(&name, &exe_path) {
             Ok(lnk) => created.extend(lnk),
             Err(e) => crate::logger::write("runner", "WARN", &format!("{name}: raccourci bureau: {e}")),
         }
     }
-    if options.quicklaunch_shortcut {
+    if plan.start_menu {
         action(&log, &name, t.log_creating_start.clone());
         match shortcuts::create_start_menu_shortcut(&name, &exe_path) {
             Ok(lnk) => created.extend(lnk),
             Err(e) => crate::logger::write("runner", "WARN", &format!("{name}: raccourci démarrer: {e}")),
         }
     }
-    // Installation comme mise à jour : l'icône de l'exécutable a pu changer.
-    shortcuts::refresh_after_install(&name, &exe_path, &created);
+    if plan.refresh {
+        // Installation comme mise à jour : l'icône de l'exécutable a pu changer.
+        shortcuts::refresh_after_install(&name, &exe_path, &created, &found);
+    } else {
+        action(&log, &name, t.log_shortcuts_left.clone());
+    }
 
     // ── 6. Install record ─────────────────────────────────────────────────────
     action(&log, &name, t.log_writing_record.clone());
@@ -370,6 +384,10 @@ fn uninstall_single(
 
     // Shortcuts
     action(&log, &name, t.log_removing_shortcuts.clone());
+    // Raccourcis déplacés ou renommés aussi (retrouvés par leur cible).
+    if let Some(record) = paths::read_install_record(&name) {
+        shortcuts::remove_for_exe(&name, std::path::Path::new(&record.exe_path));
+    }
     remove_shortcut_desktop(&name);
     remove_shortcut_start_menu(&name);
 
@@ -735,6 +753,31 @@ fn extract_zip(
     Ok(exe_path)
 }
 
+// ── Raccourcis : décision (logique pure, testée) ─────────────────────────────
+
+/// Ce que l'installation fait des raccourcis.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ShortcutPlan {
+    pub desktop: bool,
+    pub start_menu: bool,
+    /// Mettre à jour (icône) les raccourcis existants, où qu'ils soient.
+    pub refresh: bool,
+}
+
+/// `wanted` = cases bureau / menu Démarrer ; `existing` = un raccourci du programme est
+/// déjà présent sur le bureau (sous-dossiers compris) / dans le menu Démarrer.
+/// Nouvelle installation : cases cochées, sans doublon. Mise à jour : selon le mode.
+pub fn shortcut_plan(was_installed: bool, mode: crate::state::ShortcutMode, wanted: (bool, bool), existing: (bool, bool)) -> ShortcutPlan {
+    use crate::state::ShortcutMode::*;
+    let missing = (wanted.0 && !existing.0, wanted.1 && !existing.1);
+    match (was_installed, mode) {
+        (false, _) | (true, AddMissing) => ShortcutPlan { desktop: missing.0, start_menu: missing.1, refresh: true },
+        (true, UpdateExisting) => ShortcutPlan { desktop: false, start_menu: false, refresh: true },
+        (true, Recreate) => ShortcutPlan { desktop: wanted.0, start_menu: wanted.1, refresh: true },
+        (true, Leave) => ShortcutPlan { desktop: false, start_menu: false, refresh: false },
+    }
+}
+
 // ── Shortcut removal ──────────────────────────────────────────────────────────
 
 fn remove_shortcut_desktop(app_name: &str) {
@@ -859,5 +902,31 @@ mod language_setting_tests {
         write_language_setting(&dir, "DE_de.toml").unwrap();
         assert_eq!(std::fs::read_to_string(dir.join("settings.toml")).unwrap(), text);
         let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+#[cfg(test)]
+mod shortcut_plan_tests {
+    use super::*;
+    use crate::state::ShortcutMode::*;
+
+    fn p(desktop: bool, start_menu: bool, refresh: bool) -> ShortcutPlan {
+        ShortcutPlan { desktop, start_menu, refresh }
+    }
+
+    #[test]
+    fn update_keeps_moved_shortcuts_without_duplicates() {
+        // Mise à jour, mode par défaut : aucun nouveau raccourci, les existants sont mis à jour.
+        assert_eq!(shortcut_plan(true, UpdateExisting, (true, true), (true, false)), p(false, false, true));
+        // Raccourci rangé dans un dossier du bureau : pas de second raccourci sur le bureau.
+        assert_eq!(shortcut_plan(true, AddMissing, (true, true), (true, false)), p(false, true, true));
+        assert_eq!(shortcut_plan(true, Recreate, (true, false), (true, false)), p(true, false, true));
+        assert_eq!(shortcut_plan(true, Leave, (true, true), (false, false)), p(false, false, false));
+    }
+
+    #[test]
+    fn new_installation_follows_the_boxes_without_duplicates() {
+        assert_eq!(shortcut_plan(false, Leave, (true, false), (false, false)), p(true, false, true));
+        assert_eq!(shortcut_plan(false, UpdateExisting, (true, true), (true, false)), p(false, true, true));
     }
 }
