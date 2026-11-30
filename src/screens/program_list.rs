@@ -152,6 +152,15 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
             let v = if opts.quicklaunch_shortcut { t.value_yes.clone() } else { t.value_no.clone() };
             ui::slider2(ui, &mut opts.quicklaunch_shortcut, &v);
         });
+        // Programmes déjà installés : que faire de leurs raccourcis (même déplacés) ?
+        ui::row_separator(ui);
+        let modes = crate::state::ShortcutMode::ALL;
+        let labels: Vec<String> = modes.iter().map(|m| shortcut_mode_label(t, *m)).collect();
+        let mut idx = modes.iter().position(|m| *m == opts.shortcut_mode).unwrap_or(0);
+        ui::setting_row(ui, &t.shortcut_mode_label, Some(&t.shortcut_mode_help), |ui| {
+            ui::select(ui, "shortcut_mode", &mut idx, &labels);
+        });
+        opts.shortcut_mode = modes[idx];
     });
     state.install_options.selected_language = all_langs[lang_idx].clone();
 
@@ -169,6 +178,16 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
         }
     });
     start
+}
+
+fn shortcut_mode_label(t: &Translations, m: crate::state::ShortcutMode) -> String {
+    use crate::state::ShortcutMode::*;
+    match m {
+        UpdateExisting => t.shortcut_mode_update.clone(),
+        AddMissing => t.shortcut_mode_missing.clone(),
+        Recreate => t.shortcut_mode_recreate.clone(),
+        Leave => t.shortcut_mode_leave.clone(),
+    }
 }
 
 fn show_uninstall(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bool {

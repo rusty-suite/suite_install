@@ -54,6 +54,9 @@ fn user_agent() -> String {
 struct Settings {
     #[serde(default)]
     common: CommonSettings,
+    /// Raccourcis lors d'une mise à jour (voir `state::ShortcutMode`).
+    #[serde(default)]
+    shortcut_mode: state::ShortcutMode,
 }
 
 fn main() -> eframe::Result<()> {
@@ -144,6 +147,7 @@ impl InstallerApp {
         if let Some((file, _)) = screens::language::BASE_LANGUAGES.iter().find(|(_, s)| *s == stem) {
             state.install_options.selected_language = file.to_string();
         }
+        state.install_options.shortcut_mode = settings.shortcut_mode;
         let mut logo = Logo::new(LogoAnim::Loading);
         logo.play_launch(0.0);
         let mut app = Self {
@@ -436,6 +440,11 @@ impl eframe::App for InstallerApp {
             }
             Screen::ProgramList => {
                 (start_install, start_uninstall) = screens::program_list::show(ui, &mut self.state, t);
+                // Mode des raccourcis mémorisé pour les prochaines mises à jour.
+                if self.state.install_options.shortcut_mode != self.settings.shortcut_mode {
+                    self.settings.shortcut_mode = self.state.install_options.shortcut_mode;
+                    self.save_settings();
+                }
             }
             Screen::Installing => {
                 let log = self.log.lock().unwrap().clone();

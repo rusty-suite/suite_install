@@ -11,6 +11,13 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 ### Ajouté
 - Détection des programmes qui ne sont pas à jour : bandeau « N programme(s) à mettre à jour »
   avec le bouton « Tout mettre à jour », ou « Tous vos programmes sont à jour ».
+- Raccourcis retrouvés par le programme qu'ils ouvrent, même déplacés ou renommés (dossier du
+  bureau, barre des tâches, menu Démarrer) : plus de nouveau raccourci sur le bureau quand il
+  a été rangé ailleurs ; leur icône est mise à jour là où ils sont, et la désinstallation les
+  supprime aussi.
+- Réglage « Raccourcis lors d'une mise à jour » : mettre à jour ceux qui existent (par
+  défaut), ajouter seulement ceux qui manquent, recréer sur le bureau / dans Démarrer, ou
+  ne pas y toucher ; mémorisé.
 - Liste séparée en « Programmes installés » et « Autres programmes disponibles » (à activer
   selon vos besoins).
 

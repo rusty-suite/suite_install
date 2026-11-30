@@ -69,11 +69,33 @@ pub fn default_selection(programs: &mut [ProgramEntry]) {
     }
 }
 
+/// Raccourcis d'un programme déjà installé, lors de sa mise à jour.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+pub enum ShortcutMode {
+    /// Mettre à jour les raccourcis existants là où ils se trouvent (même déplacés ou
+    /// renommés), sans en créer.
+    #[default]
+    UpdateExisting,
+    /// Créer seulement ceux qui manquent (bureau / menu Démarrer cochés), sans doublon.
+    AddMissing,
+    /// Recréer sur le bureau et dans le menu Démarrer (cases cochées), même s'il en
+    /// existe ailleurs.
+    Recreate,
+    /// Ne pas toucher aux raccourcis.
+    Leave,
+}
+
+impl ShortcutMode {
+    pub const ALL: [ShortcutMode; 4] = [ShortcutMode::UpdateExisting, ShortcutMode::AddMissing, ShortcutMode::Recreate, ShortcutMode::Leave];
+}
+
 #[derive(Debug, Clone)]
 pub struct InstallOptions {
     pub desktop_shortcut: bool,
     pub quicklaunch_shortcut: bool,
     pub selected_language: String,
+    /// Raccourcis des programmes déjà installés (mise à jour).
+    pub shortcut_mode: ShortcutMode,
 }
 
 impl Default for InstallOptions {
@@ -82,6 +104,7 @@ impl Default for InstallOptions {
             desktop_shortcut: true,
             quicklaunch_shortcut: false,
             selected_language: "EN_en.default.toml".to_string(),
+            shortcut_mode: ShortcutMode::default(),
         }
     }
 }
