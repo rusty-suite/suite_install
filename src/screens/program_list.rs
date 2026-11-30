@@ -59,26 +59,23 @@ fn list_header(ui: &mut egui::Ui, state: &mut AppState, t: &Translations, filter
     });
 }
 
-fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bool {
-    if !state.programs.iter().any(installable) {
-        ui::banner(ui, Tone::Info, &t.no_programs_available, None);
-        return false;
-    }
-    list_header(ui, state, t, installable);
+/// Une carte de programmes (installés ou non) avec leur statut et leur interrupteur.
+fn program_card(ui: &mut egui::Ui, programs: &mut [ProgramEntry], t: &Translations, filter: impl Fn(&ProgramEntry) -> bool) {
     ui::card(ui, |ui| {
-        let n = state.programs.iter().filter(|p| p.installable).count();
-        for (i, p) in state.programs.iter_mut().filter(|p| p.installable).enumerate() {
+        let n = programs.iter().filter(|p| filter(p)).count();
+        for (i, p) in programs.iter_mut().filter(|p| filter(p)).enumerate() {
             let available = p.release.as_ref().map(|r| r.tag_name.clone()).unwrap_or_default();
             // Statut en texte (pas seulement en couleur) : version installée, mise à jour.
             let status = match (&p.installed_version, p.needs_update) {
                 (Some(v), true) => format!("{} · {v} → {available}", t.badge_update),
-                (Some(v), false) => format!("{} · {v}", t.badge_installed),
+                (Some(v), false) => format!("{} · {v}", t.badge_up_to_date),
                 (None, _) => available.clone(),
             };
             let desc = p.repo.description.clone().unwrap_or_default();
             // Langues proposées par le programme (packs présents dans son dépôt).
             let langs = p.languages.iter().map(|l| language_label(l)).collect::<Vec<_>>().join(" · ");
-            let help = [status, desc, langs].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
+            let help = [status, desc, langs].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("
+");
             let value = if p.selected { t.value_yes.clone() } else { t.value_no.clone() };
             ui::setting_row(ui, &p.repo.name, Some(&help), |ui| {
                 ui::slider2(ui, &mut p.selected, &value);
@@ -88,6 +85,47 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
             }
         }
     });
+}
+
+fn needs_update(p: &ProgramEntry) -> bool {
+    p.installable && p.needs_update
+}
+
+fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bool {
+    if !state.programs.iter().any(installable) {
+        ui::banner(ui, Tone::Info, &t.no_programs_available, None);
+        return false;
+    }
+    let mut start = false;
+
+    // État des programmes déjà installés : mises à jour disponibles, ou tout est à jour.
+    let updates: Vec<String> = state.programs.iter().filter(|p| needs_update(p)).map(|p| p.repo.name.clone()).collect();
+    if !updates.is_empty() {
+        ui::banner(ui, Tone::Warning, &t.updates_available.replace("{n}", &updates.len().to_string()), Some(&updates.join(" · ")));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            // Raccourci : seulement les mises à jour, sans toucher aux autres programmes.
+            if ui::button(ui, &t.update_all_btn, ButtonKind::Primary).clicked() {
+                state.programs.iter_mut().for_each(|p| p.selected = needs_update(p));
+                start = true;
+            }
+        });
+    } else if state.programs.iter().any(|p| installable(p) && p.is_installed()) {
+        ui::banner(ui, Tone::Success, &t.all_up_to_date, None);
+    }
+    if start {
+        return true;
+    }
+
+    list_header(ui, state, t, installable);
+    if state.programs.iter().any(|p| installable(p) && p.is_installed()) {
+        ui.label(Text::Overline.rich(&t.installed_title).color(ui::tokens::TEXT_MUTED));
+        program_card(ui, &mut state.programs, t, |p| installable(p) && p.is_installed());
+    }
+    if state.programs.iter().any(|p| installable(p) && !p.is_installed()) {
+        ui.label(Text::Overline.rich(&t.others_title).color(ui::tokens::TEXT_MUTED));
+        ui.label(Text::Caption.rich(&t.others_hint).color(ui::tokens::TEXT_SECONDARY));
+        program_card(ui, &mut state.programs, t, |p| installable(p) && !p.is_installed());
+    }
 
     // Options : langue copiée dans les programmes installés, raccourcis.
     let mut all_langs: Vec<String> = BASE_LANGUAGES.iter().map(|(f, _)| f.to_string()).collect();
@@ -114,18 +152,42 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
             let v = if opts.quicklaunch_shortcut { t.value_yes.clone() } else { t.value_no.clone() };
             ui::slider2(ui, &mut opts.quicklaunch_shortcut, &v);
         });
+        // Programmes déjà installés : que faire de leurs raccourcis (même déplacés) ?
+        ui::row_separator(ui);
+        let modes = crate::state::ShortcutMode::ALL;
+        let labels: Vec<String> = modes.iter().map(|m| shortcut_mode_label(t, *m)).collect();
+        let mut idx = modes.iter().position(|m| *m == opts.shortcut_mode).unwrap_or(0);
+        ui::setting_row(ui, &t.shortcut_mode_label, Some(&t.shortcut_mode_help), |ui| {
+            ui::select(ui, "shortcut_mode", &mut idx, &labels);
+        });
+        opts.shortcut_mode = modes[idx];
     });
     state.install_options.selected_language = all_langs[lang_idx].clone();
 
     let (n, _) = selected_count(&state.programs, installable);
-    let label = if n == 0 { t.no_program_selected.clone() } else { t.install_n_programs.replace("{n}", &n.to_string()) };
-    let mut start = false;
+    // Uniquement des mises à jour sélectionnées : le bouton le dit.
+    let only_updates = state.programs.iter().filter(|p| p.selected && installable(p)).all(needs_update);
+    let label = match (n, only_updates) {
+        (0, _) => t.no_program_selected.clone(),
+        (_, true) => t.update_n_programs.replace("{n}", &n.to_string()),
+        _ => t.install_n_programs.replace("{n}", &n.to_string()),
+    };
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui::button_enabled(ui, n > 0, &label, ButtonKind::Primary).clicked() {
             start = true;
         }
     });
     start
+}
+
+fn shortcut_mode_label(t: &Translations, m: crate::state::ShortcutMode) -> String {
+    use crate::state::ShortcutMode::*;
+    match m {
+        UpdateExisting => t.shortcut_mode_update.clone(),
+        AddMissing => t.shortcut_mode_missing.clone(),
+        Recreate => t.shortcut_mode_recreate.clone(),
+        Leave => t.shortcut_mode_leave.clone(),
+    }
 }
 
 fn show_uninstall(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bool {

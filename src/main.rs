@@ -54,6 +54,9 @@ fn user_agent() -> String {
 struct Settings {
     #[serde(default)]
     common: CommonSettings,
+    /// Raccourcis lors d'une mise à jour (voir `state::ShortcutMode`).
+    #[serde(default)]
+    shortcut_mode: state::ShortcutMode,
 }
 
 fn main() -> eframe::Result<()> {
@@ -144,6 +147,7 @@ impl InstallerApp {
         if let Some((file, _)) = screens::language::BASE_LANGUAGES.iter().find(|(_, s)| *s == stem) {
             state.install_options.selected_language = file.to_string();
         }
+        state.install_options.shortcut_mode = settings.shortcut_mode;
         let mut logo = Logo::new(LogoAnim::Loading);
         logo.play_launch(0.0);
         let mut app = Self {
@@ -436,6 +440,11 @@ impl eframe::App for InstallerApp {
             }
             Screen::ProgramList => {
                 (start_install, start_uninstall) = screens::program_list::show(ui, &mut self.state, t);
+                // Mode des raccourcis mémorisé pour les prochaines mises à jour.
+                if self.state.install_options.shortcut_mode != self.settings.shortcut_mode {
+                    self.settings.shortcut_mode = self.state.install_options.shortcut_mode;
+                    self.save_settings();
+                }
             }
             Screen::Installing => {
                 let log = self.log.lock().unwrap().clone();
@@ -596,12 +605,13 @@ fn load_programs() -> Result<LoadedPrograms, String> {
         all_languages.extend(languages.iter().cloned());
         let installed_version = installed.as_ref().map(|r| r.version.clone());
         let needs_update = match (&installed_version, &release) {
-            (Some(iv), Some(rel)) => installable && iv != &rel.tag_name,
+            (Some(iv), Some(rel)) => installable && state::is_newer(&rel.tag_name, iv),
             _ => false,
         };
         programs.push(ProgramEntry { repo, release, languages, lang_folder, selected: installable, installable, installed_version, needs_update });
     }
 
+    state::default_selection(&mut programs);
     if rate_limited && !programs.iter().any(|p| p.installable) {
         return Err(web::RATE_LIMITED.to_string());
     }
