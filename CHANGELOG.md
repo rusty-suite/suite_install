@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Ajouté
+- Rusty PDF dans la liste des programmes (sa bibliothèque PDFium est reconnue comme donnée sans importance à la désinstallation).
+
 ## [0.6.0] - 2026-11-30
 
 ### Corrigé
