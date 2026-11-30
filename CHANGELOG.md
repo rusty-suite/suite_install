@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Modifié
+- Recherche des mises à jour à chaque démarrage (et non plus une fois par jour) : une nouvelle version est proposée dès le lancement suivant (kit rusty_kit v0.7.0).
+
 ### Ajouté
 - Détection des programmes qui ne sont pas à jour : bandeau « N programme(s) à mettre à jour »
   avec le bouton « Tout mettre à jour », ou « Tous vos programmes sont à jour ».
