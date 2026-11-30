@@ -152,6 +152,8 @@ pub const SPECS: &[AppDataSpec] = &[
     AppDataSpec { app: "rusty_pst", legacy_names: &[], rules: &[] },
     AppDataSpec { app: "rusty_netmac", legacy_names: &[], rules: &[] },
     AppDataSpec { app: "rusty_netprofile", legacy_names: &[], rules: &[name("profiles", DataKind::NetProfiles)] },
+    // Bibliothèque PDFium extraite au premier lancement : se recrée toute seule.
+    AppDataSpec { app: "rusty_pdf", legacy_names: &[], rules: &[name("pdfium", DataKind::Tools)] },
     AppDataSpec {
         app: "rusty_qr",
         legacy_names: &[],
@@ -595,13 +597,14 @@ mod tests {
     #[test]
     fn every_app_has_a_spec_and_expected_classification() {
         use DataKind::*;
-        assert_eq!(SPECS.len(), 9);
+        assert_eq!(SPECS.len(), 10);
         assert_eq!(kinds("rusty_seal", &["default.rsvc", "Perso.RSVC", "vaults.json", "audit.log", "rusty_seal.log"]), vec![SigningVaults, SigningVaults, SigningVaults, AuditLog, Logs]);
         assert_eq!(kinds("rusty_share", &["share.toml", "trash", "settings.toml", "share.log"]), vec![ShareConfig, ShareTrash, Settings, Logs]);
         assert_eq!(kinds("rusty_smart", &["bin", "settings.toml"]), vec![Tools, Settings]);
         assert_eq!(kinds("rusty_pst", &["settings.toml", "rusty_pst.log"]), vec![Settings, Logs]);
         assert_eq!(kinds("rusty_netmac", &["settings.toml", "update"]), vec![Settings, UpdateBackups]);
         assert_eq!(kinds("rusty_netprofile", &["profiles", "settings.toml"]), vec![NetProfiles, Settings]);
+        assert_eq!(kinds("rusty_pdf", &["pdfium", "settings.toml"]), vec![Tools, Settings]);
         assert_eq!(kinds("rusty_qr", &["library.json", "profiles.json", "logo_cache", "lang_chosen.txt"]), vec![QrLibrary, QrStyles, Cache, Settings]);
         assert_eq!(kinds("rusty_hcheck", &["profiles.toml", "settings.toml"]), vec![HashProfiles, Settings]);
     }
