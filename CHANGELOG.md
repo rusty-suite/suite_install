@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.8.1] - 2026-12-01
+
 ### Corrigé
 - Raccourcis existants mieux détectés : bureaux de l'utilisateur, public et OneDrive, menus Démarrer de l'utilisateur et commun, barre des tâches et lancement rapide, sous-dossiers compris.
 - Un raccourci qui vise un ancien emplacement ou un ancien nom du programme (programme déplacé, ancien nom comme better_ssh) est reconnu et refait vers le nouvel exécutable là où il se trouve, au lieu d'en créer un second ; une copie portable qui existe ailleurs n'est jamais touchée.
