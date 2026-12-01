@@ -254,11 +254,14 @@ fn install_single(
     // Chemins des raccourcis écrits ici : ils portent déjà l'icône explicite, mais le shell
     // doit être prévenu (cache d'icônes) ; les autres raccourcis de l'installeur sont corrigés.
     let mut created = Vec::new();
-    // Raccourcis existants qui lancent ce programme, même déplacés ou renommés.
-    let found = shortcuts::for_exe(&shortcuts::scan(), &exe_path);
-    let (desktop_root, start_root) = shortcuts::roots();
-    let has = |place| found.iter().any(|f| shortcuts::place_of(&f.lnk, desktop_root.as_deref(), start_root.as_deref()) == place);
-    let plan = shortcut_plan(was_installed, options.shortcut_mode, (options.desktop_shortcut, options.quicklaunch_shortcut), (has(shortcuts::Place::Desktop), has(shortcuts::Place::StartMenu)));
+    // Raccourcis existants du programme, même déplacés, renommés, ou visant un ancien
+    // emplacement / un ancien nom (refaits vers le nouvel exécutable par le rafraîchissement).
+    let scanned = shortcuts::scan();
+    let mine = shortcuts::for_app(&scanned, &name, &exe_path);
+    let (desktops, starts) = shortcuts::roots();
+    let existing = shortcuts::existing_places(&mine, &desktops, &starts);
+    let plan = shortcut_plan(was_installed, options.shortcut_mode, (options.desktop_shortcut, options.quicklaunch_shortcut), existing);
+    let found: Vec<shortcuts::Found> = mine.iter().map(|(f, _)| f.clone()).collect();
     if !found.is_empty() {
         action(&log, &name, t.log_shortcuts_found.replace("{n}", &found.len().to_string()));
     }
@@ -277,8 +280,9 @@ fn install_single(
         }
     }
     if plan.refresh {
-        // Installation comme mise à jour : l'icône de l'exécutable a pu changer.
-        shortcuts::refresh_after_install(&name, &exe_path, &created, &found);
+        // Installation comme mise à jour : l'icône de l'exécutable a pu changer, et les
+        // anciens raccourcis sont refaits vers le nouvel exécutable.
+        shortcuts::refresh_after_install(&name, &exe_path, &created, &scanned);
     } else {
         action(&log, &name, t.log_shortcuts_left.clone());
     }

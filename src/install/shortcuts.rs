@@ -29,13 +29,20 @@ pub fn icon_location(exe: &Path) -> String {
     format!("{},0", exe.display())
 }
 
+/// Forme comparable d'un chemin : séparateurs unifiés, préfixe `\\?\` retiré, sans
+/// séparateur final, en minuscules sous Windows (le système ignore la casse).
+fn norm(p: &Path) -> String {
+    let mut s = p.to_string_lossy().replace('/', "\\");
+    if let Some(rest) = s.strip_prefix("\\\\?\\") {
+        s = rest.to_string();
+    }
+    let s = s.trim_end_matches('\\').to_string();
+    if cfg!(windows) { s.to_lowercase() } else { s.replace('\\', "/") }
+}
+
 /// Compare deux chemins comme le fait le système : insensible à la casse sous Windows.
 fn same_path(a: &Path, b: &Path) -> bool {
-    if cfg!(windows) {
-        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
-    } else {
-        a == b
-    }
+    norm(a) == norm(b)
 }
 
 /// Décide quoi faire d'un raccourci à partir de sa cible et de son icône actuelles.
@@ -96,33 +103,98 @@ pub fn for_exe(all: &[Found], exe: &Path) -> Vec<Found> {
     all.iter().filter(|f| same_path(&f.target, exe)).cloned().collect()
 }
 
+/// Lien d'un raccourci avec le programme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Link {
+    /// Lance l'exécutable installé.
+    Current,
+    /// Lance un ancien exécutable du programme (ancien emplacement ou ancien nom) qui
+    /// n'existe plus ou se trouve dans le dossier d'installation de la suite : à faire
+    /// pointer vers le nouvel exécutable, là où le raccourci se trouve.
+    Stale,
+}
+
+/// Noms d'exécutable du programme : actuel et anciens (avant la charte).
+fn exe_names(app: &str) -> Vec<String> {
+    let mut v = vec![app.to_lowercase()];
+    if let Some(spec) = crate::install::userdata::SPECS.iter().find(|s| s.app == app) {
+        v.extend(spec.legacy_names.iter().map(|n| n.to_lowercase()));
+    }
+    v
+}
+
+/// Dossier qui contient les programmes installés par la suite (`…\Programs\rusty-suite`).
+fn suite_root() -> PathBuf {
+    let any = crate::install::paths::program_files_dir("x");
+    any.parent().map(Path::to_path_buf).unwrap_or(any)
+}
+
+/// Ce raccourci est-il celui du programme `app` (exécutable `exe`) ? `exists` dit si un
+/// fichier existe (injecté pour les tests).
+pub fn classify(target: &Path, app: &str, exe: &Path, suite: &Path, exists: impl Fn(&Path) -> bool) -> Option<Link> {
+    if same_path(target, exe) {
+        return Some(Link::Current);
+    }
+    let stem = target.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let ext_ok = target.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(!cfg!(windows));
+    if !ext_ok || !exe_names(app).contains(&stem) {
+        return None;
+    }
+    // Même nom d'exécutable : ancien raccourci du programme s'il ne mène plus nulle part, ou
+    // s'il vise un autre dossier de la suite (ancienne installation, ancien nom). Une autre
+    // copie qui existe ailleurs (version portable gardée par l'utilisateur) n'est pas touchée.
+    let in_suite = norm(target).starts_with(&(norm(suite) + if cfg!(windows) { "\\" } else { "/" }));
+    (!exists(target) || in_suite).then_some(Link::Stale)
+}
+
+/// Raccourcis du programme, actuels et anciens.
+pub fn for_app(all: &[Found], app: &str, exe: &Path) -> Vec<(Found, Link)> {
+    let suite = suite_root();
+    all.iter().filter_map(|f| classify(&f.target, app, exe, &suite, |p| p.exists()).map(|l| (f.clone(), l))).collect()
+}
+
 /// Dossier d'un raccourci : bureau (et ses sous-dossiers), menu Démarrer, ou autre
 /// (barre des tâches, dossier personnel).
-pub fn place_of(lnk: &Path, desktop: Option<&Path>, start_menu: Option<&Path>) -> Place {
-    let under = |root: Option<&Path>| {
-        root.is_some_and(|r| lnk.to_string_lossy().to_lowercase().starts_with(&r.to_string_lossy().to_lowercase()))
-    };
-    if under(desktop) {
+pub fn place_of(lnk: &Path, desktops: &[PathBuf], start_menus: &[PathBuf]) -> Place {
+    let sep = if cfg!(windows) { "\\" } else { "/" };
+    let under = |roots: &[PathBuf]| roots.iter().any(|r| norm(lnk).starts_with(&(norm(r) + sep)));
+    if under(desktops) {
         Place::Desktop
-    } else if under(start_menu) {
+    } else if under(start_menus) {
         Place::StartMenu
     } else {
         Place::Other
     }
 }
 
-/// Tous les raccourcis `.lnk` du bureau, du menu Démarrer et de la barre des tâches de
-/// l'utilisateur, sous-dossiers compris (un raccourci rangé dans un dossier du bureau est
-/// retrouvé), avec leur cible. Un seul appel PowerShell pour tous les programmes.
+/// Raccourcis déjà présents : (bureau, menu Démarrer). Un raccourci rangé ailleurs
+/// (dossier personnel, barre des tâches…) compte pour le bureau : l'utilisateur l'a
+/// déplacé exprès, on n'en recrée pas un sur le bureau.
+pub fn existing_places(found: &[(Found, Link)], desktops: &[PathBuf], start_menus: &[PathBuf]) -> (bool, bool) {
+    let places: Vec<Place> = found.iter().map(|(f, _)| place_of(&f.lnk, desktops, start_menus)).collect();
+    (places.iter().any(|p| *p != Place::StartMenu), places.contains(&Place::StartMenu))
+}
+
+/// Tous les raccourcis `.lnk` des bureaux (utilisateur, public, OneDrive), des menus
+/// Démarrer (utilisateur et commun), de la barre des tâches et du lancement rapide,
+/// sous-dossiers compris, avec leur cible. Un seul appel PowerShell pour tous les programmes.
 pub fn scan() -> Vec<Found> {
     #[cfg(windows)]
     {
         let script = r#"
 $ws = New-Object -ComObject WScript.Shell
-$roots = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Programs'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'))
+$roots = @(
+  [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'),
+  (Join-Path $env:USERPROFILE 'Desktop'), $(if ($env:OneDrive) { Join-Path $env:OneDrive 'Desktop' }),
+  [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms'),
+  (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch')
+) | Where-Object { $_ } | Sort-Object -Unique
+$seen = @{}
 foreach ($r in $roots) {
-  if (-not $r -or -not (Test-Path -LiteralPath $r)) { continue }
-  Get-ChildItem -LiteralPath $r -Filter *.lnk -Recurse -Depth 4 -File -ErrorAction SilentlyContinue | ForEach-Object {
+  if (-not (Test-Path -LiteralPath $r)) { continue }
+  Get-ChildItem -LiteralPath $r -Filter *.lnk -Recurse -Depth 6 -File -ErrorAction SilentlyContinue | ForEach-Object {
+    if ($seen.ContainsKey($_.FullName)) { return }
+    $seen[$_.FullName] = 1
     try { $t = $ws.CreateShortcut($_.FullName).TargetPath; if ($t) { $_.FullName + "`t" + $t } } catch {}
   }
 }
@@ -141,19 +213,34 @@ foreach ($r in $roots) {
     }
 }
 
-/// Dossiers du bureau et du menu Démarrer (pour `place_of`).
-pub fn roots() -> (Option<PathBuf>, Option<PathBuf>) {
+/// Dossiers des bureaux et des menus Démarrer (pour `place_of`).
+pub fn roots() -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut desktops: Vec<PathBuf> = dirs::desktop_dir().into_iter().collect();
+    let mut starts = Vec::new();
     #[cfg(windows)]
-    let start = start_menu_programs_dir().ok();
-    #[cfg(not(windows))]
-    let start = None;
-    (dirs::desktop_dir(), start)
+    {
+        if let Some(home) = dirs::home_dir() {
+            desktops.push(home.join("Desktop"));
+        }
+        if let Some(od) = std::env::var_os("OneDrive") {
+            desktops.push(PathBuf::from(od).join("Desktop"));
+        }
+        if let Some(public) = std::env::var_os("PUBLIC") {
+            desktops.push(PathBuf::from(public).join("Desktop"));
+        }
+        starts.extend(start_menu_programs_dir().ok());
+        if let Some(pd) = std::env::var_os("ProgramData") {
+            starts.push(PathBuf::from(pd).join(r"Microsoft\Windows\Start Menu\Programs"));
+        }
+    }
+    (desktops, starts)
 }
 
-/// Supprime les raccourcis qui lancent `exe`, où qu'ils soient (désinstallation).
+/// Supprime les raccourcis du programme, où qu'ils soient, y compris ceux qui visaient un
+/// ancien emplacement (désinstallation).
 pub fn remove_for_exe(app_name: &str, exe: &Path) -> usize {
     let mut n = 0;
-    for f in for_exe(&scan(), exe) {
+    for (f, _) in for_app(&scan(), app_name, exe) {
         if std::fs::remove_file(&f.lnk).is_ok() {
             crate::logger::write("shortcuts", "INFO", &format!("{app_name}: raccourci supprimé ({})", f.lnk.display()));
             n += 1;
@@ -273,6 +360,21 @@ fn probe_lnk(lnk: &Path) -> Option<(Option<PathBuf>, String)> {
     run_powershell(&script).ok().map(|o| parse_probe(&o))
 }
 
+/// Fait pointer un ancien raccourci vers le nouvel exécutable (cible, dossier de travail,
+/// icône), là où il se trouve et sous son nom.
+#[cfg(windows)]
+fn retarget_lnk(lnk: &Path, exe: &Path) -> Result<()> {
+    let dir = exe.parent().map(|d| d.display().to_string()).unwrap_or_default();
+    let script = format!(
+        "$sc = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $sc.TargetPath = '{}'; $sc.WorkingDirectory = '{}'; $sc.IconLocation = '{}'; $sc.Save()",
+        ps_quote(&lnk.display().to_string()),
+        ps_quote(&exe.display().to_string()),
+        ps_quote(&dir),
+        ps_quote(&icon_location(exe)),
+    );
+    run_powershell(&script).map(|_| ())
+}
+
 /// Réécrit uniquement l'icône d'un raccourci (cible inchangée).
 #[cfg(windows)]
 fn set_lnk_icon(lnk: &Path, exe: &Path) -> Result<()> {
@@ -292,10 +394,10 @@ fn candidate_shortcuts(app_name: &str) -> Vec<PathBuf> {
 }
 
 /// Raccourcis à rafraîchir : emplacements attendus et raccourcis déplacés ou renommés
-/// qui lancent toujours l'exécutable (`found`, voir `scan`).
+/// du programme (`found`, voir `scan`), actuels ou visant un ancien exécutable.
 fn shortcuts_for(app_name: &str, exe: &Path, found: &[Found]) -> Vec<PathBuf> {
     let mut list = candidate_shortcuts(app_name);
-    for f in for_exe(found, exe) {
+    for (f, _) in for_app(found, app_name, exe) {
         if !list.iter().any(|l| same_path(l, &f.lnk)) {
             list.push(f.lnk);
         }
@@ -346,6 +448,18 @@ fn refresh_existing(app_name: &str, exe: &Path, skip: &[PathBuf], found: &[Found
             continue;
         }
         let Some((target, icon)) = probe_lnk(&lnk) else { continue };
+        // Ancien raccourci (ancien emplacement, ancien nom) : refait vers le nouvel exécutable.
+        let stale = target.as_deref().and_then(|t| classify(t, app_name, exe, &suite_root(), |p| p.exists())) == Some(Link::Stale);
+        if stale {
+            match retarget_lnk(&lnk, exe) {
+                Ok(()) => {
+                    crate::logger::write("shortcuts", "INFO", &format!("{app_name}: ancien raccourci refait vers le nouvel exécutable ({})", lnk.display()));
+                    changed.push(lnk);
+                }
+                Err(e) => crate::logger::write("shortcuts", "WARN", &format!("{app_name}: raccourci non refait: {e}")),
+            }
+            continue;
+        }
         if decide(target.as_deref(), &icon, exe) == Decision::Rewrite {
             match set_lnk_icon(&lnk, exe) {
                 Ok(()) => {
@@ -491,10 +605,42 @@ mod tests {
         let mine = for_exe(&all, Path::new("C:\\Apps\\rusty_smart\\rusty_smart.exe"));
         assert_eq!(mine.len(), 1);
         assert_eq!(mine[0].lnk, PathBuf::from("C:\\Users\\u\\Desktop\\Outils\\Smart.lnk"));
-        let (d, m) = (PathBuf::from("C:\\Users\\u\\Desktop"), PathBuf::from("C:\\Users\\u\\Start\\Programs"));
-        assert_eq!(place_of(&mine[0].lnk, Some(&d), Some(&m)), Place::Desktop);
-        assert_eq!(place_of(Path::new("C:\\Users\\u\\Start\\Programs\\Rusty Suite\\x.lnk"), Some(&d), Some(&m)), Place::StartMenu);
-        assert_eq!(place_of(Path::new("C:\\Users\\u\\AppData\\TaskBar\\x.lnk"), Some(&d), Some(&m)), Place::Other);
+        let (d, m) = (vec![PathBuf::from("C:\\Users\\u\\Desktop")], vec![PathBuf::from("C:\\Users\\u\\Start\\Programs")]);
+        assert_eq!(place_of(&mine[0].lnk, &d, &m), Place::Desktop);
+        assert_eq!(place_of(Path::new("C:\\Users\\u\\Start\\Programs\\Rusty Suite\\x.lnk"), &d, &m), Place::StartMenu);
+        assert_eq!(place_of(Path::new("C:\\Users\\u\\AppData\\TaskBar\\x.lnk"), &d, &m), Place::Other);
+        // « Desktop2 » n'est pas un sous-dossier de « Desktop ».
+        assert_eq!(place_of(Path::new("C:\\Users\\u\\Desktop2\\x.lnk"), &d, &m), Place::Other);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn old_locations_and_old_names_are_recognized_but_not_other_copies() {
+        let suite = Path::new(r"C:\Users\u\AppData\Local\Programs\rusty-suite");
+        let exe = suite.join(r"rusty_bssh\rusty_bssh.exe");
+        let none = |_: &Path| false;
+        let all = |_: &Path| true;
+        assert_eq!(classify(&exe, "rusty_bssh", &exe, suite, all), Some(Link::Current));
+        assert_eq!(classify(Path::new(r"\\?\c:\users\u\appdata\local\programs\RUSTY-SUITE\rusty_bssh\rusty_bssh.EXE"), "rusty_bssh", &exe, suite, all), Some(Link::Current));
+        // Ancien nom dans un ancien dossier de la suite (encore présent) : ancien raccourci.
+        assert_eq!(classify(&suite.join(r"better_ssh\better_ssh.exe"), "rusty_bssh", &exe, suite, all), Some(Link::Stale));
+        // Ancien emplacement disparu (programme déplacé) : ancien raccourci.
+        assert_eq!(classify(Path::new(r"D:\Outils\rusty_bssh.exe"), "rusty_bssh", &exe, suite, none), Some(Link::Stale));
+        // Copie portable qui existe toujours ailleurs : celle de l'utilisateur, intouchable.
+        assert_eq!(classify(Path::new(r"D:\Outils\rusty_bssh.exe"), "rusty_bssh", &exe, suite, all), None);
+        // Autre programme : rien à voir.
+        assert_eq!(classify(Path::new(r"C:\Windows\notepad.exe"), "rusty_bssh", &exe, suite, none), None);
+        assert_eq!(classify(Path::new(r"D:\rusty_bssh.txt"), "rusty_bssh", &exe, suite, none), None);
+    }
+
+    #[test]
+    fn a_shortcut_moved_elsewhere_counts_as_the_desktop_one() {
+        let d = vec![PathBuf::from("/home/u/Desktop")];
+        let m = vec![PathBuf::from("/home/u/Start")];
+        let f = |lnk: &str| (Found { lnk: PathBuf::from(lnk), target: PathBuf::from("/x") }, Link::Current);
+        assert_eq!(existing_places(&[f("/home/u/Documents/Outils/x.lnk")], &d, &m), (true, false));
+        assert_eq!(existing_places(&[f("/home/u/Start/Rusty Suite/x.lnk")], &d, &m), (false, true));
+        assert_eq!(existing_places(&[], &d, &m), (false, false));
     }
 
     #[test]
