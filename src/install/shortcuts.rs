@@ -333,7 +333,9 @@ fn run_powershell(script: &str) -> Result<String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let out = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        // Sortie en UTF-8 : un raccourci dans un dossier accentué (« Téléchargements ») doit
+        // garder son chemin exact, sinon il n'est ni retrouvé ni mis à jour.
+        .args(["-NoProfile", "-NonInteractive", "-Command", &format!("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n{script}")])
         .creation_flags(CREATE_NO_WINDOW)
         .output()?;
     if out.status.success() {
