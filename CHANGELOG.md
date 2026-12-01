@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.8.3] - 2026-12-01
+
 ### Corrigé
 - Raccourcis rangés dans un dossier au nom accentué (« Téléchargements »…) : chemin exact conservé, ils sont retrouvés et mis à jour.
 
