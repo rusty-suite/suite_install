@@ -8,6 +8,11 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.8.2] - 2026-12-01
+
+### Corrigé
+- Version Linux : la 0.8.1 n'avait pas pu être compilée pour Linux ; corrections de la 0.8.1 (raccourcis déplacés et anciens emplacements) désormais aussi sous Linux.
+
 ## [0.8.1] - 2026-12-01
 
 ### Corrigé
