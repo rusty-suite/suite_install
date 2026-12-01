@@ -217,6 +217,9 @@ foreach ($r in $roots) {
 }
 
 /// Dossiers des bureaux et des menus Démarrer (pour `place_of`).
+// Les listes ne sont complétées que sous Windows : `mut` inutile ailleurs (un avertissement
+// qui fait planter rustc 1.94 sous Linux).
+#[cfg_attr(not(windows), allow(unused_mut))]
 pub fn roots() -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut desktops: Vec<PathBuf> = dirs::desktop_dir().into_iter().collect();
     let mut starts = Vec::new();
