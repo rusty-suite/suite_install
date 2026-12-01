@@ -98,7 +98,10 @@ fn parse_scan(output: &str) -> Vec<Found> {
         .collect()
 }
 
-/// Raccourcis qui lancent `exe` (comparaison de chemins comme Windows).
+/// Raccourcis qui lancent `exe` (comparaison de chemins comme Windows). Le programme passe
+/// par `for_app` (anciens emplacements compris) ; gardé pour les tests. Hors tests, un
+/// avertissement « jamais utilisé » fait planter rustc 1.94 sous Linux.
+#[cfg(test)]
 pub fn for_exe(all: &[Found], exe: &Path) -> Vec<Found> {
     all.iter().filter(|f| same_path(&f.target, exe)).cloned().collect()
 }
@@ -214,6 +217,9 @@ foreach ($r in $roots) {
 }
 
 /// Dossiers des bureaux et des menus Démarrer (pour `place_of`).
+// Les listes ne sont complétées que sous Windows : `mut` inutile ailleurs (un avertissement
+// qui fait planter rustc 1.94 sous Linux).
+#[cfg_attr(not(windows), allow(unused_mut))]
 pub fn roots() -> (Vec<PathBuf>, Vec<PathBuf>) {
     let mut desktops: Vec<PathBuf> = dirs::desktop_dir().into_iter().collect();
     let mut starts = Vec::new();
