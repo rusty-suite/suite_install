@@ -103,7 +103,8 @@ fn status_row(ui: &mut egui::Ui, entry: &InstallLogEntry, t: &Translations) {
         InstallStatus::Downloading(msg) => (ui::icons::DOWNLOAD, ui::tokens::PROGRESS, msg.clone()),
         InstallStatus::Installing(msg) => (ui::icons::REFRESH, ui::tokens::WARNING, msg.clone()),
         InstallStatus::Done(_) => (ui::icons::CHECK, ui::tokens::SUCCESS, if entry.bytes_done > 0 { human_size(entry.bytes_done) } else { String::new() }),
-        InstallStatus::Error(msg) => (ui::icons::ERROR, ui::tokens::DANGER, t.status_error.replace("{msg}", msg)),
+        // L'erreur complète s'affiche dans sa zone sous la ligne (jamais tronquée ici).
+        InstallStatus::Error(_) => (ui::icons::ERROR, ui::tokens::DANGER, t.status_error.replace("{msg}", "").trim_end_matches([' ', ':']).to_string()),
     };
     ui.horizontal(|ui| {
         ui.label(ui::icons::rich(icon, 16.0).color(color));
@@ -112,6 +113,9 @@ fn status_row(ui: &mut egui::Ui, entry: &InstallLogEntry, t: &Translations) {
             ui.label(Text::Caption.rich(text).color(color));
         });
     });
+    if let InstallStatus::Error(msg) = &entry.status {
+        crate::screens::error_box::show(ui, ("install", &entry.app), &entry.app, msg, &t.copy_btn, &t.copied);
+    }
     if matches!(entry.status, InstallStatus::Downloading(_) | InstallStatus::Installing(_)) {
         if let Some(last) = entry.actions.last() {
             ui.label(Text::MonoSmall.rich(last).color(ui::tokens::TEXT_SECONDARY));

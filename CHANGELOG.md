@@ -8,6 +8,12 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Ajouté
+- Avant une mise à jour, les programmes concernés qui sont **déjà ouverts** sont détectés : « Fermer et mettre à jour » (fermeture propre, puis forcée s'ils ne répondent pas), « Ignorer » (la nouvelle version s'applique au prochain démarrage) ou « Annuler ».
+
+### Modifié
+- Messages d'erreur (chargement, installation) affichés dans une zone encadrée, en entier, à la ligne, sélectionnables, avec un bouton « Copier ».
+
 ## [0.8.3] - 2026-12-01
 
 ### Corrigé
