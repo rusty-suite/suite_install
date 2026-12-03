@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Corrigé
+- Le choix « Raccourcis lors d'une mise à jour » ne déborde plus sur le libellé à gauche : le texte affiché est tronqué (« … ») et reste complet au survol et dans la liste.
+
 ## [0.9.0] - 2026-12-03
 
 ### Ajouté
