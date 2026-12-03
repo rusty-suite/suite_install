@@ -158,7 +158,7 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
         let labels: Vec<String> = modes.iter().map(|m| shortcut_mode_label(t, *m)).collect();
         let mut idx = modes.iter().position(|m| *m == opts.shortcut_mode).unwrap_or(0);
         ui::setting_row(ui, &t.shortcut_mode_label, Some(&t.shortcut_mode_help), |ui| {
-            ui::select(ui, "shortcut_mode", &mut idx, &labels);
+            bounded_select(ui, "shortcut_mode", &mut idx, &labels);
         });
         opts.shortcut_mode = modes[idx];
     });
@@ -178,6 +178,30 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
         }
     });
     start
+}
+
+/// Liste déroulante tenue dans la place que `setting_row` réserve au contrôle.
+///
+/// `ui::select` prend la largeur de son texte : un choix long (« Update the existing ones
+/// where they are ») débordait sur le libellé de gauche. Ici le texte affiché est tronqué
+/// (« … ») et le choix complet reste lisible au survol et dans la liste ouverte.
+fn bounded_select(ui: &mut egui::Ui, id_salt: &str, selected: &mut usize, labels: &[String]) {
+    let current = labels.get(*selected).cloned().unwrap_or_default();
+    // Le texte tronqué se mesure sur la largeur disponible : on la borne à la place réservée.
+    ui.set_max_width(ui::SETTING_CONTROL_WIDTH);
+    // Largeur minimale (marge pour la flèche et le cadre) : tous les choix ont la même taille.
+    let width = ui::SETTING_CONTROL_WIDTH - 24.0;
+    egui::ComboBox::from_id_salt(id_salt)
+        .width(width)
+        .truncate()
+        .selected_text(Text::Body.rich(current.clone()))
+        .show_ui(ui, |ui| {
+            for (i, l) in labels.iter().enumerate() {
+                ui.selectable_value(selected, i, Text::Body.rich(l.clone()));
+            }
+        })
+        .response
+        .on_hover_text(current);
 }
 
 fn shortcut_mode_label(t: &Translations, m: crate::state::ShortcutMode) -> String {
