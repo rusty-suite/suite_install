@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.9.0] - 2026-12-03
+
 ### Ajouté
 - Avant une mise à jour, les programmes concernés qui sont **déjà ouverts** sont détectés : « Fermer et mettre à jour » (fermeture propre, puis forcée s'ils ne répondent pas), « Ignorer » (la nouvelle version s'applique au prochain démarrage) ou « Annuler ».
 
