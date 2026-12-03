@@ -111,6 +111,12 @@ struct PendingUninstall {
     open: bool,
 }
 
+/// Programmes ouverts trouvés avant une mise à jour, le temps que l'utilisateur choisisse.
+struct PendingRunning {
+    running: Vec<install::running::Running>,
+    open: bool,
+}
+
 struct InstallerApp {
     state: AppState,
     log: runner::Log,
@@ -126,6 +132,7 @@ struct InstallerApp {
     show_about: bool,
     /// Désinstallation en attente du choix de l'utilisateur sur ses données (dialogue ouvert).
     pending_uninstall: Option<PendingUninstall>,
+    pending_running: Option<PendingRunning>,
     show_update: bool,
     online: Option<bool>,
     net_rx: Option<Receiver<bool>>,
@@ -163,6 +170,7 @@ impl InstallerApp {
             show_language: false,
             show_about: false,
             pending_uninstall: None,
+            pending_running: None,
             show_update: false,
             online: None,
             net_rx: Some(rusty_core::net::check_in_background(user_agent())),
@@ -243,7 +251,65 @@ impl InstallerApp {
         }
     }
 
+    /// Bouton « Installer » : si des programmes à mettre à jour sont ouverts, on demande d'abord
+    /// s'il faut les fermer ; sinon l'installation démarre tout de suite.
     fn start_installation(&mut self, ctx: egui::Context, now: f64) {
+        let updated: Vec<String> = self.state.programs.iter().filter(|p| p.selected && p.installable && p.installed_version.is_some()).map(|p| p.repo.name.clone()).collect();
+        let running = if updated.is_empty() { Vec::new() } else { install::running::detect(&updated) };
+        if running.is_empty() {
+            self.run_installation(ctx, now, Vec::new());
+        } else {
+            logger::write("main", "INFO", &format!("Programmes ouverts avant la mise à jour : {}", running.iter().map(|r| r.app.as_str()).collect::<Vec<_>>().join(", ")));
+            self.pending_running = Some(PendingRunning { running, open: true });
+        }
+    }
+
+    /// Fenêtre « programmes ouverts » : fermer, ignorer (la mise à jour s'appliquera au
+    /// prochain démarrage du programme) ou annuler.
+    fn running_dialog(&mut self, ctx: &egui::Context, now: f64) {
+        let Some(mut pending) = self.pending_running.take() else { return };
+        let t = self.t();
+        let mut names: Vec<&str> = pending.running.iter().map(|r| r.app.as_str()).collect();
+        names.dedup();
+        let (mut close, mut ignore, mut cancel) = (false, false, false);
+        ui::dialog(
+            ctx,
+            "running_programs",
+            ui::icons::phosphor::WARNING,
+            &t.running_title,
+            &mut pending.open,
+            |ui_| {
+                ui_.label(Text::Body.rich(&t.running_text).color(ui::tokens::TEXT_SECONDARY));
+                for n in &names {
+                    ui_.label(Text::BodyStrong.rich(format!("• {n}")).color(ui::tokens::TEXT_PRIMARY));
+                }
+                ui_.add_space(ui::tokens::SPACE_2);
+                ui_.label(Text::Caption.rich(&t.running_help).color(ui::tokens::TEXT_MUTED));
+            },
+            |ui_| {
+                if ui::button(ui_, &t.running_close, ButtonKind::Primary).clicked() {
+                    close = true;
+                }
+                if ui::button(ui_, &t.running_ignore, ButtonKind::Secondary).clicked() {
+                    ignore = true;
+                }
+                if ui::button(ui_, &t.cancel_btn, ButtonKind::Quiet).clicked() {
+                    cancel = true;
+                }
+            },
+        );
+        if close {
+            self.run_installation(ctx.clone(), now, pending.running);
+        } else if ignore {
+            self.run_installation(ctx.clone(), now, Vec::new());
+        } else if !cancel && pending.open {
+            self.pending_running = Some(pending);
+        }
+    }
+
+    /// Lance l'installation ; `close` : programmes ouverts à fermer d'abord (dans le fil
+    /// d'installation, pour que la fenêtre reste fluide).
+    fn run_installation(&mut self, ctx: egui::Context, now: f64, close: Vec<install::running::Running>) {
         logger::write("main", "INFO", "=== Démarrage de l'installation ===");
         self.state.screen = Screen::Installing;
         self.state.is_uninstall = false;
@@ -259,7 +325,15 @@ impl InstallerApp {
         self.logo.set_anim(LogoAnim::Loading, now);
         self.logo.start(now);
         let lang = self.state.install_options.selected_language.clone();
-        runner::install_programs(to_install, self.state.install_options.clone(), Arc::clone(&self.log), lang, ctx);
+        let (options, log) = (self.state.install_options.clone(), Arc::clone(&self.log));
+        std::thread::spawn(move || {
+            for r in &close {
+                if let Err(e) = install::running::close(r) {
+                    logger::write("main", "WARN", &e);
+                }
+            }
+            runner::install_programs(to_install, options, log, lang, ctx);
+        });
     }
 
     /// Point d'entrée du bouton « Désinstaller » : si des données de l'utilisateur existent,
@@ -419,7 +493,7 @@ impl eframe::App for InstallerApp {
                     ui.label(Text::Body.rich(&t.loading).color(ui::tokens::TEXT_SECONDARY));
                 });
                 if let Some(err) = &self.state.loading_error {
-                    ui::banner(ui, Tone::Error, &t.loading_error.replace("{error}", err), None);
+                    screens::error_box::show(ui, "loading", &t.loading_error.replace("{error}", "").trim_end_matches([' ', ':']).to_string(), err, &t.copy_btn, &t.copied);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui::button(ui, &t.lang.t("kit.retry"), ButtonKind::Primary).clicked() {
                             retry = true;
@@ -473,6 +547,7 @@ impl eframe::App for InstallerApp {
 
         self.windows(ctx);
         self.data_dialog(ctx, now);
+        self.running_dialog(ctx, now);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);
         if matches!(self.state.screen, Screen::Loading | Screen::Installing) || self.net_rx.is_some() || self.update_rx.is_some() || self.load_done {
