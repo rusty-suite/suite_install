@@ -84,7 +84,7 @@ impl GithubRepo {
 pub fn merge_repos(api: Vec<GithubRepo>) -> Vec<GithubRepo> {
     let mut repos: Vec<GithubRepo> = KNOWN_REPOS.iter().map(|n| GithubRepo::builtin(n)).collect();
     for r in api {
-        if EXCLUDED_REPOS.contains(&r.name.as_str()) || r.name.starts_with('.') {
+        if EXCLUDED_REPOS.contains(&r.name.as_str()) || r.name.starts_with('.') || is_server(&r.name) {
             continue;
         }
         match repos.iter_mut().find(|k| k.name == r.name) {
@@ -160,6 +160,26 @@ pub fn fetch_latest_release(repo: &str) -> anyhow::Result<Option<GithubRelease>>
     Ok(Some(GithubRelease { tag_name: tag, assets }))
 }
 
+/// Programme serveur (`*_server`) : installé et administré à part, jamais proposé ici.
+pub fn is_server(repo: &str) -> bool {
+    repo.ends_with("_server")
+}
+
+/// Fichier à installer pour cette plateforme : binaire Windows, ou paquet `.deb` sous Linux
+/// (seul fichier Linux publié depuis le 2026-12-04).
+pub fn pick_platform_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
+    if cfg!(windows) {
+        pick_windows_asset(assets)
+    } else {
+        pick_deb_asset(assets)
+    }
+}
+
+/// Paquet Debian amd64 de la release.
+pub fn pick_deb_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
+    assets.iter().find(|a| a.name.ends_with("_amd64.deb"))
+}
+
 /// Picks the most suitable Windows binary among the release assets.
 pub fn pick_windows_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
     let is_checksum = |n: &str| {
@@ -183,6 +203,10 @@ pub fn pick_windows_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
             if n.contains("linux") || n.contains("darwin") || n.contains("macos") || n.contains("mac-") {
                 score -= 20;
             }
+            // Paquets d'autres systèmes : jamais un binaire Windows, même nommés « amd64 ».
+            if n.ends_with(".deb") || n.ends_with(".rpm") || n.ends_with(".appimage") || n.ends_with(".tar.gz") {
+                return None;
+            }
 
             if score > -10 { Some((a, score)) } else { None }
         })
@@ -194,8 +218,8 @@ pub fn pick_windows_asset(assets: &[ReleaseAsset]) -> Option<&ReleaseAsset> {
 /// n'est pas vide (HEAD). Renseigne sa taille, et ajoute `<fichier>.sha256` quand il
 /// existe et que `SHA256SUMS` manque. `Err(raison)` décrit pourquoi ce n'est pas installable.
 pub fn verify_release_installable(repo: &str, release: &mut GithubRelease) -> Result<(), String> {
-    let asset = pick_windows_asset(&release.assets)
-        .ok_or_else(|| format!("aucun asset Windows dans la release {}", release.tag_name))?
+    let asset = pick_platform_asset(&release.assets)
+        .ok_or_else(|| format!("aucun fichier pour cette plateforme dans la release {}", release.tag_name))?
         .clone();
 
     let reply = web::head(&asset.browser_download_url).map_err(|e| format!("asset '{}' injoignable: {e}", asset.name))?;
@@ -294,6 +318,13 @@ mod tests {
     }
 
     #[test]
+    fn windows_never_takes_a_linux_package() {
+        let assets = vec![asset("rusty-share_0.7.0_amd64.deb", 9), asset("rusty_share.exe", 10), asset("SHA256SUMS", 1)];
+        assert_eq!(pick_windows_asset(&assets).unwrap().name, "rusty_share.exe");
+        assert!(pick_windows_asset(&[asset("rusty-share_0.7.0_amd64.deb", 9)]).is_none());
+    }
+
+    #[test]
     fn no_windows_binary_means_none() {
         let assets = vec![asset("app-linux-x86_64", 10), asset("app.sha256", 1), asset("SHA256SUMS", 1)];
         assert!(pick_windows_asset(&assets).is_none());
@@ -308,6 +339,22 @@ mod tests {
         assert_eq!(names, ["r.exe", "r-linux-x86_64", "SHA256SUMS"]);
         assert_eq!(assets[0].browser_download_url, "https://github.com/rusty-suite/r/releases/download/v1.0.0/r.exe");
         assert!(assets_from_sums("r", "v1", "vide").is_empty());
+    }
+
+    #[test]
+    fn servers_are_never_offered_and_linux_takes_the_deb() {
+        let api = vec![
+            GithubRepo { name: "rusty_checklist_server".into(), description: None, default_branch: "main".into() },
+            GithubRepo { name: "rusty_checklist".into(), description: None, default_branch: "main".into() },
+        ];
+        let repos = merge_repos(api);
+        assert!(!repos.iter().any(|r| r.name == "rusty_checklist_server"));
+        assert!(repos.iter().any(|r| r.name == "rusty_checklist"));
+        assert!(!KNOWN_REPOS.iter().any(|r| is_server(r)));
+        let assets = vec![asset("app.exe", 10), asset("app_1.0.0_amd64.deb", 9), asset("SHA256SUMS", 1)];
+        assert_eq!(pick_deb_asset(&assets).unwrap().name, "app_1.0.0_amd64.deb");
+        let expected = if cfg!(windows) { "app.exe" } else { "app_1.0.0_amd64.deb" };
+        assert_eq!(pick_platform_asset(&assets).unwrap().name, expected);
     }
 
     #[test]

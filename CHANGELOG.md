@@ -8,6 +8,16 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Corrigé
+- **Windows : le paquet Linux `.deb` pouvait être choisi à la place du programme** (nom contenant « amd64 ») depuis l'ajout des paquets aux releases : seul le binaire Windows est installé.
+
+### Ajouté
+- Linux : installation par le **paquet .deb** (lanceur du menu et icône compris), avec les droits demandés par le système.
+- Les programmes serveur (`*_server`) ne sont jamais proposés : ils s'installent et s'administrent à part.
+
+### Modifié
+- Kit Rusty Suite v0.13.0 (mise à jour Linux par le paquet .deb).
+
 ## [0.9.1] - 2026-12-03
 
 ### Corrigé
