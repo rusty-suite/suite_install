@@ -363,6 +363,26 @@ fn uninstall_single(
     }
 
     // Install dir : si des données portables sont conservées, on en retire tout le reste.
+    // Linux : programme installé par son paquet .deb (dans /usr/bin) : il se retire par le
+    // gestionnaire de paquets (lanceur et icône compris), droits demandés par le système.
+    #[cfg(not(windows))]
+    if paths::read_install_record(&name).is_some_and(|r| r.exe_path.starts_with("/usr/")) {
+        let package = deb_package(&name);
+        action(&log, &name, t.log_removing.replace("{path}", &package));
+        match std::process::Command::new("pkexec").args(["apt-get", "remove", "-y", &package]).status() {
+            Ok(s) if s.success() => crate::logger::write("runner", "INFO", &format!("{name}: paquet {package} retiré")),
+            Ok(s) => {
+                let msg = t.log_cannot_remove.replace("{path}", &package).replace("{error}", &format!("apt-get : code {}", s.code().unwrap_or(-1)));
+                crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
+                action(&log, &name, msg);
+            }
+            Err(e) => {
+                let msg = t.log_cannot_remove.replace("{path}", &package).replace("{error}", &e.to_string());
+                action(&log, &name, msg);
+            }
+        }
+    }
+
     action(&log, &name, t.log_removing.replace("{path}", &install_dir.display().to_string()));
     if install_dir.exists() {
         let kept: Vec<_> = if data_choice == DataChoice::Keep {
@@ -644,6 +664,20 @@ fn download_binary(
     };
 
     Ok(exe_path)
+}
+
+/// Nom du paquet Debian d'un programme (`rusty_share` → `rusty-share`), comme le paquet publié.
+pub fn deb_package(app: &str) -> String {
+    app.replace('_', "-")
+}
+
+#[cfg(test)]
+mod deb_tests {
+    #[test]
+    fn package_name_matches_the_published_deb() {
+        assert_eq!(super::deb_package("rusty_share"), "rusty-share");
+        assert_eq!(super::deb_package("suite_install"), "suite-install");
+    }
 }
 
 // ── Speed test helpers ────────────────────────────────────────────────────────

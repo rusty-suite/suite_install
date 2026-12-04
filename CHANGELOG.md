@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Corrigé
+- Linux : désinstaller un programme installé par son paquet `.deb` le retire par le gestionnaire de paquets (`apt-get remove`, droits demandés par le système) au lieu de supprimer un dossier.
+
 ## [0.10.0] - 2026-12-04
 
 ### Corrigé
