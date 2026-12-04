@@ -455,13 +455,13 @@ fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Transla
     // 2. Total download size — also seed bytes_total per program so the progress bar works
     let total_bytes: u64 = programs.iter()
         .filter_map(|(_, release, _, _, _)| release.as_ref())
-        .filter_map(|r| github::pick_windows_asset(&r.assets))
+        .filter_map(|r| github::pick_platform_asset(&r.assets))
         .map(|a| a.size)
         .sum();
 
     for (prog_name, release, _, _, _) in programs {
         if let Some(rel) = release {
-            if let Some(asset) = github::pick_windows_asset(&rel.assets) {
+            if let Some(asset) = github::pick_platform_asset(&rel.assets) {
                 set_bytes(log, prog_name, 0, asset.size);
             }
         }
@@ -516,7 +516,7 @@ fn download_binary(
                 action(log, name, &msg);
                 crate::logger::write("runner", "INFO", &format!("{name}: {msg}"));
                 // Mark as fully downloaded for the progress bar.
-                if let Some(asset) = github::pick_windows_asset(&release.assets) {
+                if let Some(asset) = github::pick_platform_asset(&release.assets) {
                     set_bytes(log, name, asset.size, asset.size);
                 }
                 return Ok(exe);
@@ -524,7 +524,7 @@ fn download_binary(
         }
     }
 
-    let asset = github::pick_windows_asset(&release.assets)
+    let asset = github::pick_platform_asset(&release.assets)
         .ok_or_else(|| format!("{name}: {}", t.log_no_windows_asset))?;
 
     // Somme de contrôle : ligne du binaire dans `SHA256SUMS`, sinon fichier `<binaire>.sha256`.
@@ -616,6 +616,22 @@ fn download_binary(
     }
 
     std::fs::write(&tmp_path, &bytes).map_err(|e| format!("{name}: écriture tmp: {e}"))?;
+
+    // Linux : le paquet .deb s'installe par le système (lanceur du menu et icône compris),
+    // avec les droits d'administration demandés par une fenêtre du système.
+    #[cfg(not(windows))]
+    if asset.name.ends_with(".deb") {
+        action(log, name, t.log_copying_to.replace("{path}", "/usr/bin"));
+        let status = std::process::Command::new("pkexec")
+            .args(["apt-get", "install", "-y", "--allow-downgrades"])
+            .arg(&tmp_path)
+            .status()
+            .map_err(|e| format!("{name}: apt-get : {e}"))?;
+        if !status.success() {
+            return Err(format!("{name}: apt-get : code {}", status.code().unwrap_or(-1)));
+        }
+        return Ok(std::path::PathBuf::from("/usr/bin").join(name));
+    }
 
     let exe_path = if asset.name.ends_with(".zip") {
         action(log, name, t.log_extracting_zip.clone());
