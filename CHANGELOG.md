@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.10.0] - 2026-12-04
+
 ### Corrigé
 - **Windows : le paquet Linux `.deb` pouvait être choisi à la place du programme** (nom contenant « amd64 ») depuis l'ajout des paquets aux releases : seul le binaire Windows est installé.
 
