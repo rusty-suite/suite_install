@@ -13,6 +13,7 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ### Ajouté
 - Linux : installation par le **paquet .deb** (lanceur du menu et icône compris), avec les droits demandés par le système.
+- Linux : le logo du programme s'affiche dans le dock et la barre des tâches (identifiant d'application = lanceur du paquet), icône fournie dans toutes les tailles.
 - Les programmes serveur (`*_server`) ne sont jamais proposés : ils s'installent et s'administrent à part.
 
 ### Modifié

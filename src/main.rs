@@ -83,6 +83,9 @@ fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_title("Rusty Suite Installer")
+            // Linux (Wayland) : identifiant = nom du lanceur du paquet (.desktop), pour que le
+            // dock et la barre des tâches affichent le logo du programme.
+            .with_app_id("suite_install")
             .with_inner_size([780.0, 560.0])
             .with_min_inner_size([600.0, 460.0])
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../assets/img/logo-app-256.png")).unwrap_or_default()),
