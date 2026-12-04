@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Modifié
+- Kit Rusty Suite v0.14.0 : la mise à jour automatique sous Linux installe le paquet .deb publié (le binaire brut n'est plus publié).
+
 ### Corrigé
 - Linux : désinstaller un programme installé par son paquet `.deb` le retire par le gestionnaire de paquets (`apt-get remove`, droits demandés par le système) au lieu de supprimer un dossier.
 
