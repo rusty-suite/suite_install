@@ -35,6 +35,7 @@ fn kind_label(kind: DataKind, t: &Translations) -> &str {
         DataKind::QrLibrary => &t.data_kind_qr_library,
         DataKind::QrStyles => &t.data_kind_qr_styles,
         DataKind::HashProfiles => &t.data_kind_hash_profiles,
+        DataKind::SignatureProjects => &t.data_kind_signature_projects,
         DataKind::Settings => &t.data_kind_settings,
         DataKind::History => &t.data_kind_history,
         // Jetables : jamais listés, repli par sécurité.
