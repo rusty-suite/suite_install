@@ -22,6 +22,7 @@ use web::ORG;
 /// quand l'appel d'API facultatif réussit).
 pub const KNOWN_REPOS: &[&str] = &[
     "rusty_bssh",
+    "rusty_checklist",
     "rusty_hcheck",
     "rusty_netmac",
     "rusty_netprofile",
@@ -30,6 +31,7 @@ pub const KNOWN_REPOS: &[&str] = &[
     "rusty_qr",
     "rusty_seal",
     "rusty_share",
+    "rusty_signature",
     "rusty_smart",
 ];
 

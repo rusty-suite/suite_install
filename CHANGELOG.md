@@ -8,6 +8,11 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.11.0] - 2026-12-07
+
+### Ajouté
+- Rusty Checklist et Rusty Signature dans la liste intégrée des programmes (proposés même sans l'appel facultatif à l'API GitHub) ; leurs données sont reconnues à la désinstallation (projets de signatures gardés comme données importantes, modèles d'exemple et aperçu jetables).
+
 ## [0.10.1] - 2026-12-04
 
 ### Modifié

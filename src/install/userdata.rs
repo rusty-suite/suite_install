@@ -48,6 +48,8 @@ pub enum DataKind {
     QrLibrary,
     QrStyles,
     HashProfiles,
+    /// Projets de signatures e-mail (rusty_signature : dossiers `.rssig`).
+    SignatureProjects,
     Settings,
     History,
     Logs,
@@ -63,7 +65,7 @@ impl DataKind {
         use DataKind::*;
         match self {
             SshVault | SshProfiles | SshHostKeys | SavedPasswords | SigningVaults | AuditLog | ShareConfig | ShareTrash | NetProfiles | QrLibrary | QrStyles
-            | HashProfiles | Other => Importance::Important,
+            | HashProfiles | SignatureProjects | Other => Importance::Important,
             Settings | History => Importance::Minor,
             Logs | UpdateBackups | Cache | Tools => Importance::Disposable,
         }
@@ -154,6 +156,11 @@ pub const SPECS: &[AppDataSpec] = &[
     AppDataSpec { app: "rusty_netprofile", legacy_names: &[], rules: &[name("profiles", DataKind::NetProfiles)] },
     // Bibliothèque PDFium extraite au premier lancement : se recrée toute seule.
     AppDataSpec { app: "rusty_pdf", legacy_names: &[], rules: &[name("pdfium", DataKind::Tools)] },
+    // Modèles d'exemple relus depuis le dépôt : se recréent tout seuls.
+    AppDataSpec { app: "rusty_checklist", legacy_names: &[], rules: &[name("templates", DataKind::Cache)] },
+    // Projets de signatures (le projet par défaut et ceux créés dans le dossier de données) ;
+    // l'aperçu ouvert dans le navigateur se recrée.
+    AppDataSpec { app: "rusty_signature", legacy_names: &[], rules: &[ext("rssig", DataKind::SignatureProjects), name("apercu.html", DataKind::Cache)] },
     AppDataSpec {
         app: "rusty_qr",
         legacy_names: &[],
@@ -597,7 +604,11 @@ mod tests {
     #[test]
     fn every_app_has_a_spec_and_expected_classification() {
         use DataKind::*;
-        assert_eq!(SPECS.len(), 10);
+        // Chaque programme de la liste de l'installateur a ses règles (et rien de plus).
+        for app in crate::github::KNOWN_REPOS {
+            assert!(SPECS.iter().any(|s| s.app == *app), "règles manquantes : {app}");
+        }
+        assert_eq!(SPECS.len(), crate::github::KNOWN_REPOS.len());
         assert_eq!(kinds("rusty_seal", &["default.rsvc", "Perso.RSVC", "vaults.json", "audit.log", "rusty_seal.log"]), vec![SigningVaults, SigningVaults, SigningVaults, AuditLog, Logs]);
         assert_eq!(kinds("rusty_share", &["share.toml", "trash", "settings.toml", "share.log"]), vec![ShareConfig, ShareTrash, Settings, Logs]);
         assert_eq!(kinds("rusty_smart", &["bin", "settings.toml"]), vec![Tools, Settings]);
@@ -612,6 +623,9 @@ mod tests {
     #[test]
     fn unknown_entries_are_never_treated_as_disposable() {
         assert_eq!(classify("rusty_qr", "mystere.dat"), DataKind::Other);
+        assert_eq!(classify("rusty_signature", "signatures.rssig"), DataKind::SignatureProjects);
+        assert_eq!(classify("rusty_signature", "apercu.html").importance(), Importance::Disposable);
+        assert_eq!(classify("rusty_checklist", "templates"), DataKind::Cache);
         assert_eq!(classify("programme_inconnu", "settings.toml"), DataKind::Settings);
         assert_eq!(DataKind::Other.importance(), Importance::Important);
     }
