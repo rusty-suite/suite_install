@@ -667,6 +667,8 @@ fn download_binary(
 }
 
 /// Nom du paquet Debian d'un programme (`rusty_share` → `rusty-share`), comme le paquet publié.
+/// Utilisé sous Linux seulement (testé partout).
+#[cfg_attr(windows, allow(dead_code))]
 pub fn deb_package(app: &str) -> String {
     app.replace('_', "-")
 }

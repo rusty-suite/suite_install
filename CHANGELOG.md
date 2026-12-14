@@ -8,6 +8,12 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.11.1] - 2026-12-14
+
+### Modifié
+- Windows : plus aucun outil système lancé (PowerShell, `certutil`, `tasklist`, `taskkill`, `ie4uinit`). Raccourcis lus et écrits par l'objet COM du shell, certificats ajoutés par la CryptoAPI, programmes ouverts trouvés et fermés par l'API Windows (fermeture polie par `WM_CLOSE`, puis forcée). Ces lancements faisaient réagir les antivirus.
+- Kit Rusty Suite v0.26.0.
+
 ## [0.11.0] - 2026-12-07
 
 ### Ajouté

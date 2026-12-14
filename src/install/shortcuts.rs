@@ -59,15 +59,6 @@ pub fn decide(target: Option<&Path>, current_icon: &str, exe: &Path) -> Decision
     }
 }
 
-/// Lit la sortie « cible\nicône » de la sonde PowerShell.
-#[cfg_attr(not(windows), allow(dead_code))]
-fn parse_probe(output: &str) -> (Option<PathBuf>, String) {
-    let mut lines = output.lines();
-    let target = lines.next().map(str::trim).filter(|s| !s.is_empty()).map(PathBuf::from);
-    let icon = lines.next().unwrap_or("").trim().to_string();
-    (target, icon)
-}
-
 // ── Raccourcis existants, où qu'ils soient ────────────────────────────────────
 
 /// Raccourci trouvé sur le disque : emplacement et cible.
@@ -83,19 +74,6 @@ pub enum Place {
     Desktop,
     StartMenu,
     Other,
-}
-
-/// Lit la sortie « raccourci<TAB>cible » du balayage PowerShell.
-#[cfg_attr(not(windows), allow(dead_code))]
-fn parse_scan(output: &str) -> Vec<Found> {
-    output
-        .lines()
-        .filter_map(|l| {
-            let (lnk, target) = l.split_once('\t')?;
-            let target = target.trim();
-            (!target.is_empty()).then(|| Found { lnk: PathBuf::from(lnk.trim()), target: PathBuf::from(target) })
-        })
-        .collect()
 }
 
 /// Raccourcis qui lancent `exe` (comparaison de chemins comme Windows). Le programme passe
@@ -184,31 +162,26 @@ pub fn existing_places(found: &[(Found, Link)], desktops: &[PathBuf], start_menu
 pub fn scan() -> Vec<Found> {
     #[cfg(windows)]
     {
-        let script = r#"
-$ws = New-Object -ComObject WScript.Shell
-$roots = @(
-  [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory'),
-  (Join-Path $env:USERPROFILE 'Desktop'), $(if ($env:OneDrive) { Join-Path $env:OneDrive 'Desktop' }),
-  [Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('CommonPrograms'),
-  (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch')
-) | Where-Object { $_ } | Sort-Object -Unique
-$seen = @{}
-foreach ($r in $roots) {
-  if (-not (Test-Path -LiteralPath $r)) { continue }
-  Get-ChildItem -LiteralPath $r -Filter *.lnk -Recurse -Depth 6 -File -ErrorAction SilentlyContinue | ForEach-Object {
-    if ($seen.ContainsKey($_.FullName)) { return }
-    $seen[$_.FullName] = 1
-    try { $t = $ws.CreateShortcut($_.FullName).TargetPath; if ($t) { $_.FullName + "`t" + $t } } catch {}
-  }
-}
-"#;
-        match run_powershell(script) {
-            Ok(out) => parse_scan(&out),
-            Err(e) => {
-                crate::logger::write("shortcuts", "WARN", &format!("balayage des raccourcis: {e}"));
-                Vec::new()
-            }
+        // Bureaux et menus Démarrer (utilisateur et communs), lancement rapide.
+        let (desktops, starts) = roots();
+        let mut dirs_list: Vec<PathBuf> = desktops.into_iter().chain(starts).collect();
+        if let Some(appdata) = dirs::config_dir() {
+            dirs_list.push(appdata.join(r"Microsoft\Internet Explorer\Quick Launch"));
         }
+        let mut files = Vec::new();
+        for d in &dirs_list {
+            super::lnk::find_lnk_files(d, 6, &mut files);
+        }
+        files.sort_by_key(|f| norm(f));
+        files.dedup_by(|a, b| same_path(a, b));
+        let _com = super::lnk::Com::init();
+        files
+            .into_iter()
+            .filter_map(|lnk| {
+                let (target, _) = super::lnk::read_with_com(&lnk)?;
+                Some(Found { lnk, target: target? })
+            })
+            .collect()
     }
     #[cfg(not(windows))]
     {
@@ -321,77 +294,33 @@ fn start_menu_programs_dir() -> Result<PathBuf> {
     Ok(PathBuf::from(path))
 }
 
-/// Échappe une chaîne pour un littéral PowerShell entre apostrophes.
-#[cfg(windows)]
-fn ps_quote(s: &str) -> String {
-    s.replace('\'', "''")
-}
-
-/// Exécute un script PowerShell sans fenêtre ; renvoie sa sortie standard si succès.
-#[cfg(windows)]
-fn run_powershell(script: &str) -> Result<String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let out = std::process::Command::new("powershell")
-        // Sortie en UTF-8 : un raccourci dans un dossier accentué (« Téléchargements ») doit
-        // garder son chemin exact, sinon il n'est ni retrouvé ni mis à jour.
-        .args(["-NoProfile", "-NonInteractive", "-Command", &format!("[Console]::OutputEncoding = [System.Text.Encoding]::UTF8\n{script}")])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output()?;
-    if out.status.success() {
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    } else {
-        Err(anyhow::anyhow!("PowerShell failed"))
-    }
-}
-
 /// Écrit un raccourci avec l'icône explicite : sans `IconLocation`, Windows réutilise une
 /// icône en cache qui peut dater d'une ancienne version de l'exécutable.
 #[cfg(windows)]
 fn create_lnk(lnk_path: &Path, target: &Path) -> Result<()> {
-    let script = format!(
-        "$ws = New-Object -ComObject WScript.Shell; $sc = $ws.CreateShortcut('{}'); $sc.TargetPath = '{}'; $sc.IconLocation = '{}'; $sc.Save()",
-        ps_quote(&lnk_path.display().to_string()),
-        ps_quote(&target.display().to_string()),
-        ps_quote(&icon_location(target)),
-    );
-    run_powershell(&script).map(|_| ()).map_err(|_| anyhow::anyhow!("PowerShell shortcut creation failed"))
+    let icon = icon_location(target);
+    super::lnk::write(lnk_path, super::lnk::Edit { target: Some(target), icon: Some(&icon), ..Default::default() })
 }
 
 /// Lit la cible et l'icône d'un raccourci existant.
 #[cfg(windows)]
 fn probe_lnk(lnk: &Path) -> Option<(Option<PathBuf>, String)> {
-    let script = format!(
-        "$sc = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $sc.TargetPath; $sc.IconLocation",
-        ps_quote(&lnk.display().to_string())
-    );
-    run_powershell(&script).ok().map(|o| parse_probe(&o))
+    super::lnk::read(lnk)
 }
 
 /// Fait pointer un ancien raccourci vers le nouvel exécutable (cible, dossier de travail,
 /// icône), là où il se trouve et sous son nom.
 #[cfg(windows)]
 fn retarget_lnk(lnk: &Path, exe: &Path) -> Result<()> {
-    let dir = exe.parent().map(|d| d.display().to_string()).unwrap_or_default();
-    let script = format!(
-        "$sc = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $sc.TargetPath = '{}'; $sc.WorkingDirectory = '{}'; $sc.IconLocation = '{}'; $sc.Save()",
-        ps_quote(&lnk.display().to_string()),
-        ps_quote(&exe.display().to_string()),
-        ps_quote(&dir),
-        ps_quote(&icon_location(exe)),
-    );
-    run_powershell(&script).map(|_| ())
+    let icon = icon_location(exe);
+    super::lnk::write(lnk, super::lnk::Edit { target: Some(exe), workdir: exe.parent(), icon: Some(&icon) })
 }
 
 /// Réécrit uniquement l'icône d'un raccourci (cible inchangée).
 #[cfg(windows)]
 fn set_lnk_icon(lnk: &Path, exe: &Path) -> Result<()> {
-    let script = format!(
-        "$sc = (New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $sc.IconLocation = '{}'; $sc.Save()",
-        ps_quote(&lnk.display().to_string()),
-        ps_quote(&icon_location(exe)),
-    );
-    run_powershell(&script).map(|_| ())
+    let icon = icon_location(exe);
+    super::lnk::write(lnk, super::lnk::Edit { icon: Some(&icon), ..Default::default() })
 }
 
 // ── Rafraîchissement des icônes ───────────────────────────────────────────────
@@ -441,7 +370,7 @@ pub fn refresh_installed_at_startup() {
         rewritten.extend(refresh_existing(name, &exe, &[], &found));
     }
     if any {
-        // ie4uinit (plus lourd) seulement si une icône a réellement été réécrite.
+        // Rafraîchissement complet seulement si une icône a réellement été réécrite.
         notify_icon_change(&rewritten, !rewritten.is_empty());
     }
 }
@@ -529,9 +458,9 @@ pub fn rewrite_desktop_icon(content: &str, icon: &str) -> String {
     out.join("\n") + "\n"
 }
 
-/// Prévient le shell que des icônes ont changé. `deep` ajoute `ie4uinit -show` en dernier
-/// recours (Windows : rafraîchit le cache d'icônes de l'utilisateur) ou, sous Linux, les
-/// commandes de cache de bureau si elles existent, sur les dossiers de l'utilisateur seulement.
+/// Prévient le shell que des icônes ont changé (Windows : `SHChangeNotify`, sans lancer
+/// `ie4uinit`, que les antivirus signalent). `deep`, sous Linux : commandes de cache de
+/// bureau si elles existent, sur les dossiers de l'utilisateur seulement.
 fn notify_icon_change(lnks: &[PathBuf], deep: bool) {
     #[cfg(windows)]
     {
@@ -545,12 +474,7 @@ fn notify_icon_change(lnks: &[PathBuf], deep: bool) {
                 SHChangeNotify(SHCNE_UPDATEITEM as i32, SHCNF_PATHW, wide.as_ptr().cast(), std::ptr::null());
             }
         }
-        if deep {
-            use std::os::windows::process::CommandExt;
-            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            // Absent sur certaines éditions : l'échec est sans conséquence.
-            let _ = std::process::Command::new("ie4uinit.exe").arg("-show").creation_flags(CREATE_NO_WINDOW).status();
-        }
+        let _ = deep;
     }
     #[cfg(not(windows))]
     {
@@ -598,18 +522,9 @@ mod tests {
     }
 
     #[test]
-    fn probe_output_is_parsed() {
-        let (t, i) = parse_probe("C:\\a\\b.exe\r\nC:\\a\\b.exe,0\r\n");
-        assert_eq!(t, Some(PathBuf::from(r"C:\a\b.exe")));
-        assert_eq!(i, r"C:\a\b.exe,0");
-        assert_eq!(parse_probe("").0, None);
-    }
-
-    #[test]
     fn moved_shortcuts_are_found_by_target() {
-        let out = "C:\\Users\\u\\Desktop\\Outils\\Smart.lnk\tC:\\Apps\\rusty_smart\\rusty_smart.exe\nC:\\Users\\u\\Desktop\\Autre.lnk\tC:\\Windows\\notepad.exe\nC:\\cassé.lnk\t\n";
-        let all = parse_scan(out);
-        assert_eq!(all.len(), 2);
+        let found = |lnk: &str, target: &str| Found { lnk: PathBuf::from(lnk), target: PathBuf::from(target) };
+        let all = vec![found("C:\\Users\\u\\Desktop\\Outils\\Smart.lnk", "C:\\Apps\\rusty_smart\\rusty_smart.exe"), found("C:\\Users\\u\\Desktop\\Autre.lnk", "C:\\Windows\\notepad.exe")];
         let mine = for_exe(&all, Path::new("C:\\Apps\\rusty_smart\\rusty_smart.exe"));
         assert_eq!(mine.len(), 1);
         assert_eq!(mine[0].lnk, PathBuf::from("C:\\Users\\u\\Desktop\\Outils\\Smart.lnk"));
@@ -657,5 +572,17 @@ mod tests {
         assert_eq!(rewrite_desktop_icon(with, "/new.png"), "[Desktop Entry]\nName=Qr\nIcon=/new.png\nExec=/x\n");
         let without = "[Desktop Entry]\nName=Qr\n";
         assert!(rewrite_desktop_icon(without, "/new.png").contains("Icon=/new.png"));
+    }
+
+    /// Machine réelle, lecture seule : balayage des bureaux et menus Démarrer
+    /// (`cargo test -- --ignored`). Seul le nombre est affiché.
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn real_scan_finds_shortcuts() {
+        let all = scan();
+        eprintln!("raccourcis lus : {}", all.len());
+        assert!(!all.is_empty());
+        assert!(all.iter().all(|f| f.lnk.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk"))));
     }
 }
