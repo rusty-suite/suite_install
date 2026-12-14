@@ -32,19 +32,6 @@ pub fn matching(processes: &[(u32, String)], dirs: &[(String, String)]) -> Vec<R
     out
 }
 
-/// Lit la sortie CSV de `Get-CimInstance Win32_Process | Select ProcessId,ExecutablePath`.
-pub fn parse_process_csv(csv: &str) -> Vec<(u32, String)> {
-    csv.lines()
-        .skip(1)
-        .filter_map(|l| {
-            let mut cols = l.splitn(2, ',');
-            let pid = cols.next()?.trim().trim_matches('"').parse().ok()?;
-            let path = cols.next()?.trim().trim_matches('"').to_string();
-            (!path.is_empty()).then_some((pid, path))
-        })
-        .collect()
-}
-
 /// Programmes de la liste qui sont ouverts maintenant.
 pub fn detect(apps: &[String]) -> Vec<Running> {
     let dirs: Vec<(String, String)> = apps.iter().map(|a| (a.clone(), super::paths::program_files_dir(a).display().to_string())).collect();
@@ -55,21 +42,39 @@ pub fn detect(apps: &[String]) -> Vec<Running> {
     found
 }
 
+/// Processus et chemin de leur exécutable (API Windows : liste des processus, puis chemin
+/// complet de chacun ; ceux qu'on ne peut pas ouvrir, protégés, sont ignorés).
 #[cfg(windows)]
 fn processes() -> Vec<(u32, String)> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let out = std::process::Command::new("powershell")
-        .args(["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process | Select-Object ProcessId,ExecutablePath | ConvertTo-Csv -NoTypeInformation"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .output();
-    match out {
-        Ok(o) => parse_process_csv(&String::from_utf8_lossy(&o.stdout)),
-        Err(e) => {
-            crate::logger::write("running", "WARN", &format!("Liste des processus impossible : {e}"));
-            Vec::new()
+    use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
+    use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
+    use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION};
+    let mut out = Vec::new();
+    // SAFETY : instantané et poignées fermés après usage ; tampons de la taille annoncée.
+    unsafe {
+        let snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if snap == INVALID_HANDLE_VALUE {
+            crate::logger::write("running", "WARN", &format!("Liste des processus impossible : {}", std::io::Error::last_os_error()));
+            return out;
         }
+        let mut e: PROCESSENTRY32W = std::mem::zeroed();
+        e.dwSize = std::mem::size_of::<PROCESSENTRY32W>() as u32;
+        let mut ok = Process32FirstW(snap, &mut e) != 0;
+        while ok {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, e.th32ProcessID);
+            if !h.is_null() {
+                let mut buf = vec![0u16; 32_768];
+                let mut len = buf.len() as u32;
+                if QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0 {
+                    out.push((e.th32ProcessID, String::from_utf16_lossy(&buf[..len as usize])));
+                }
+                CloseHandle(h);
+            }
+            ok = Process32NextW(snap, &mut e) != 0;
+        }
+        CloseHandle(snap);
     }
+    out
 }
 
 #[cfg(not(windows))]
@@ -88,13 +93,18 @@ fn processes() -> Vec<(u32, String)> {
 fn alive(pid: u32) -> bool {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        std::process::Command::new("tasklist")
-            .args(["/FI", &format!("PID eq {pid}"), "/FO", "CSV", "/NH"])
-            .creation_flags(0x0800_0000)
-            .output()
-            .map(|o| String::from_utf8_lossy(&o.stdout).contains(&format!("\"{pid}\"")))
-            .unwrap_or(false)
+        use windows_sys::Win32::Foundation::{CloseHandle, WAIT_TIMEOUT};
+        use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+        // SAFETY : poignée fermée après l'attente (nulle : processus terminé ou inconnu).
+        unsafe {
+            let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+            if h.is_null() {
+                return false;
+            }
+            let running = WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
+            CloseHandle(h);
+            running
+        }
     }
     #[cfg(not(windows))]
     {
@@ -102,15 +112,38 @@ fn alive(pid: u32) -> bool {
     }
 }
 
+/// Demande de fermeture : polie (Windows : `WM_CLOSE` aux fenêtres du programme, comme
+/// `taskkill` sans `/F` ; le programme peut enregistrer avant de quitter) ou forcée.
 fn signal(pid: u32, force: bool) {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        let mut args = vec!["/PID".to_string(), pid.to_string()];
-        if force {
-            args.push("/F".into());
+        use windows_sys::Win32::Foundation::{CloseHandle, BOOL, HWND, LPARAM, WPARAM};
+        use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+        use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, GetWindowThreadProcessId, PostMessageW, WM_CLOSE};
+        unsafe extern "system" fn close_window(hwnd: HWND, target: LPARAM) -> BOOL {
+            let mut owner = 0u32;
+            // SAFETY : fenêtre fournie par EnumWindows.
+            unsafe {
+                GetWindowThreadProcessId(hwnd, &mut owner);
+                if owner as LPARAM == target {
+                    PostMessageW(hwnd, WM_CLOSE, 0 as WPARAM, 0);
+                }
+            }
+            1
         }
-        let _ = std::process::Command::new("taskkill").args(&args).creation_flags(0x0800_0000).output();
+        // SAFETY : rappel sans état autre que le numéro passé en paramètre ; poignée du
+        // processus fermée après usage.
+        unsafe {
+            if force {
+                let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+                if !h.is_null() {
+                    TerminateProcess(h, 1);
+                    CloseHandle(h);
+                }
+            } else {
+                EnumWindows(Some(close_window), pid as LPARAM);
+            }
+        }
     }
     #[cfg(not(windows))]
     {
@@ -144,11 +177,28 @@ mod tests {
 
     #[test]
     fn processes_inside_the_install_folder_are_found() {
-        let csv = "\"ProcessId\",\"ExecutablePath\"\r\n\"4\",\"\"\r\n\"1200\",\"C:\\Users\\x\\AppData\\Local\\Programs\\rusty-suite\\rusty_pdf\\rusty_pdf.exe\"\r\n\"1300\",\"C:\\Windows\\explorer.exe\"\r\n\"1400\",\"C:\\Users\\x\\AppData\\Local\\Programs\\rusty-suite\\rusty_pdf_old\\x.exe\"\r\n";
-        let procs = parse_process_csv(csv);
-        assert_eq!(procs.len(), 3, "processus sans chemin ignorés");
+        let procs: Vec<(u32, String)> = vec![
+            (1200, r"C:\Users\x\AppData\Local\Programs\rusty-suite\rusty_pdf\rusty_pdf.exe".into()),
+            (1300, r"C:\Windows\explorer.exe".into()),
+            (1400, r"C:\Users\x\AppData\Local\Programs\rusty-suite\rusty_pdf_old\x.exe".into()),
+        ];
         let dirs = vec![("rusty_pdf".to_string(), "C:/Users/X/AppData/Local/Programs/rusty-suite/rusty_pdf/".to_string())];
         assert_eq!(matching(&procs, &dirs), vec![Running { app: "rusty_pdf".into(), pid: 1200 }], "casse et séparateurs ignorés ; dossier voisin non compté");
         assert!(matching(&procs, &[("x".into(), String::new())]).is_empty());
+    }
+
+    /// Machine réelle : ce programme se voit dans la liste, vivant ; un processus fils
+    /// sans fenêtre est fermé de force.
+    #[cfg(windows)]
+    #[test]
+    fn real_processes_alive_and_forced_close() {
+        let me = std::process::id();
+        let exe = std::env::current_exe().unwrap();
+        assert!(processes().iter().any(|(pid, path)| *pid == me && std::path::Path::new(path) == exe));
+        assert!(alive(me));
+        let mut child = std::process::Command::new(&exe).args(["--ignored", "--exact", "aucun_test"]).spawn().unwrap();
+        signal(child.id(), true);
+        let _ = child.wait();
+        assert!(!alive(child.id()));
     }
 }
