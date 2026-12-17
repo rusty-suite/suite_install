@@ -8,6 +8,11 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.12.0] - 2026-12-17
+
+### Ajouté
+- Linux sans droits d'administration : si le mot de passe administrateur est refusé, si le compte n'est pas autorisé ou si `pkexec` manque, le programme est installé dans le dossier de l'utilisateur (`~/.local/share/Programs/rusty-suite/`), avec son lanceur dans le menu, ses icônes et un lien `~/.local/bin/<programme>` pour le terminal. La désinstallation les retire aussi ; les mises à jour fonctionnent comme d'habitude.
+
 ## [0.11.1] - 2026-12-14
 
 ### Modifié

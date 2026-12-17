@@ -7,3 +7,4 @@ pub mod lnk;
 pub mod runner;
 pub mod decisions;
 pub mod userdata;
+pub mod user_deb;

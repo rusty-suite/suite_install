@@ -116,6 +116,9 @@ pub struct Translations {
     pub log_no_sha256: String,
     pub log_extracting_zip: String,
     pub log_copying_to: String,
+    /// Linux seulement : installation pour l'utilisateur, sans droits d'administration.
+    #[cfg_attr(windows, allow(dead_code))]
+    pub log_user_install: String,
     pub log_starting_uninstall: String,
     pub log_removing: String,
     pub log_dir_already_removed: String,
@@ -276,6 +279,7 @@ impl Translations {
             log_no_sha256: t("log_no_sha256"),
             log_extracting_zip: t("log_extracting_zip"),
             log_copying_to: t("log_copying_to"),
+            log_user_install: t("log_user_install"),
             log_starting_uninstall: t("log_starting_uninstall"),
             log_removing: t("log_removing"),
             log_dir_already_removed: t("log_dir_already_removed"),

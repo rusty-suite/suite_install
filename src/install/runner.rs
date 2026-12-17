@@ -411,6 +411,11 @@ fn uninstall_single(
     // Raccourcis déplacés ou renommés aussi (retrouvés par leur cible).
     if let Some(record) = paths::read_install_record(&name) {
         shortcuts::remove_for_exe(&name, std::path::Path::new(&record.exe_path));
+        // Linux, programme installé pour l'utilisateur : lanceur, icônes et lien du paquet.
+        #[cfg(not(windows))]
+        if !record.exe_path.starts_with("/usr/") {
+            super::user_deb::remove(&name, std::path::Path::new(&record.exe_path));
+        }
     }
     remove_shortcut_desktop(&name);
     remove_shortcut_start_menu(&name);
@@ -638,19 +643,21 @@ fn download_binary(
     std::fs::write(&tmp_path, &bytes).map_err(|e| format!("{name}: écriture tmp: {e}"))?;
 
     // Linux : le paquet .deb s'installe par le système (lanceur du menu et icône compris),
-    // avec les droits d'administration demandés par une fenêtre du système.
+    // avec les droits d'administration demandés par une fenêtre du système. Sans ces droits
+    // (mot de passe refusé, compte non autorisé, pkexec absent), il est installé dans le
+    // dossier de l'utilisateur (`user_deb`).
     #[cfg(not(windows))]
     if asset.name.ends_with(".deb") {
         action(log, name, t.log_copying_to.replace("{path}", "/usr/bin"));
-        let status = std::process::Command::new("pkexec")
-            .args(["apt-get", "install", "-y", "--allow-downgrades"])
-            .arg(&tmp_path)
-            .status()
-            .map_err(|e| format!("{name}: apt-get : {e}"))?;
-        if !status.success() {
-            return Err(format!("{name}: apt-get : code {}", status.code().unwrap_or(-1)));
-        }
-        return Ok(std::path::PathBuf::from("/usr/bin").join(name));
+        let system = std::process::Command::new("pkexec").args(["apt-get", "install", "-y", "--allow-downgrades"]).arg(&tmp_path).status();
+        let reason = match system {
+            Ok(s) if s.success() => return Ok(std::path::PathBuf::from("/usr/bin").join(name)),
+            Ok(s) => format!("apt-get : code {}", s.code().unwrap_or(-1)),
+            Err(e) => format!("pkexec : {e}"),
+        };
+        crate::logger::write("runner", "WARN", &format!("{name}: installation système impossible ({reason}), installation pour l'utilisateur"));
+        action(log, name, t.log_user_install.replace("{path}", &install_dir.display().to_string()));
+        return super::user_deb::install(&tmp_path, name, install_dir).map_err(|e| format!("{name}: {e}"));
     }
 
     let exe_path = if asset.name.ends_with(".zip") {
