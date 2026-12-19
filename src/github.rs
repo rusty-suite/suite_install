@@ -27,6 +27,7 @@ pub const KNOWN_REPOS: &[&str] = &[
     "rusty_netmac",
     "rusty_netprofile",
     "rusty_pdf",
+    "rusty_photo",
     "rusty_pst",
     "rusty_qr",
     "rusty_seal",
