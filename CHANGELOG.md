@@ -8,6 +8,11 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.12.1] - 2026-12-19
+
+### Ajouté
+- Rusty Photo (éditeur d'images et investigation) dans la liste intégrée des programmes : proposé même quand la liste des dépôts de GitHub n'est pas disponible (limite de requêtes). Son dossier de modèles est classé comme données retéléchargeables.
+
 ## [0.12.0] - 2026-12-17
 
 ### Ajouté
