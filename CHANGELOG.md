@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.12.2] - 2026-12-22
+
 ### Ajouté
 - Rusty Mockup (concepteur d'interfaces) dans la liste intégrée des programmes.
 
