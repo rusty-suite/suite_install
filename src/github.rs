@@ -24,6 +24,7 @@ pub const KNOWN_REPOS: &[&str] = &[
     "rusty_bssh",
     "rusty_checklist",
     "rusty_hcheck",
+    "rusty_mockup",
     "rusty_netmac",
     "rusty_netprofile",
     "rusty_pdf",

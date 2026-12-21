@@ -156,8 +156,19 @@ pub const SPECS: &[AppDataSpec] = &[
     AppDataSpec { app: "rusty_netprofile", legacy_names: &[], rules: &[name("profiles", DataKind::NetProfiles)] },
     // Bibliothèque PDFium extraite au premier lancement : se recrée toute seule.
     AppDataSpec { app: "rusty_pdf", legacy_names: &[], rules: &[name("pdfium", DataKind::Tools)] },
-    // Modèle de détourage (U²-Net) téléchargé sur demande : se retélécharge au besoin.
-    AppDataSpec { app: "rusty_photo", legacy_names: &[], rules: &[name("models", DataKind::Tools)] },
+    // Modèles d'IA, bibliothèques FFmpeg et moteur carte graphique (ONNX Runtime),
+    // téléchargés sur demande : se retéléchargent au besoin.
+    AppDataSpec {
+        app: "rusty_photo",
+        legacy_names: &[],
+        rules: &[
+            name("models", DataKind::Tools),
+            Rule { pattern: Match::Prefix("ffmpeg-"), kind: DataKind::Tools },
+            Rule { pattern: Match::Prefix("onnxruntime-"), kind: DataKind::Tools },
+        ],
+    },
+    // Concepteur d'interfaces : seulement ses réglages (les projets sont où l'on choisit).
+    AppDataSpec { app: "rusty_mockup", legacy_names: &[], rules: &[] },
     // Modèles d'exemple relus depuis le dépôt : se recréent tout seuls.
     AppDataSpec { app: "rusty_checklist", legacy_names: &[], rules: &[name("templates", DataKind::Cache)] },
     // Projets de signatures (le projet par défaut et ceux créés dans le dossier de données) ;
