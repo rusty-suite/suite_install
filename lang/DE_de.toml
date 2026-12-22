@@ -6,52 +6,6 @@ app_title = "Rusty Suite - Installationsprogramm"
 select_lang_subtitle = "Installationssprache auswählen"
 other_languages = "Weitere verfügbare Sprachen"
 continue_btn = "Weiter"
-eula_title = "Lizenz und Nutzungsbedingungen"
-eula_text = '''
-LIZENZ UND NUTZUNGSBEDINGUNGEN - RUSTY SUITE
-=============================================
-
-1. LIZENZ
-   Die Programme der Rusty Suite und dieses Installationsprogramm sind freie
-   Software, © rusty-suite, lizenziert unter der GNU General Public License,
-   Version 3 oder (nach Ihrer Wahl) jeder späteren Version (GPL-3.0-or-later).
-   Sie dürfen sie gemäss dieser Lizenz nutzen, untersuchen, weitergeben und
-   verändern: https://www.gnu.org/licenses/gpl-3.0.html
-
-2. VERANTWORTUNGSVOLLE NUTZUNG
-   Sie bleiben dafür verantwortlich, die Programme im Einklang mit dem
-   geltenden Recht zu nutzen. Dieser Hinweis schränkt die Rechte der GPL nicht ein.
-
-3. KEINE GEWÄHRLEISTUNG
-   Wie in der GPL festgelegt, werden die Programme «wie besehen» und ohne
-   jede Gewährleistung bereitgestellt. Soweit gesetzlich zulässig, haften die
-   Autoren nicht für direkte oder indirekte Schäden aus ihrer Nutzung.
-
-4. LIZENZEN DRITTER
-   Jedes Programm enthält Bibliotheken unter eigenen Open-Source-Lizenzen
-   (MIT, Apache-2.0, ...), die im jeweiligen GitHub-Repository aufgeführt sind.
-
-5. DATENSCHUTZ (DSGVO / DSG)
-   - Dieses Installationsprogramm und die Programme der Rusty Suite erheben,
-     übertragen oder speichern keine personenbezogenen Daten.
-   - Es gibt kein Tracking, keine Telemetrie und keine Analyse.
-   - Die einzigen Netzwerkzugriffe sind: Herunterladen der Programme von
-     GitHub, Überprüfung der Zertifikate und Herunterladen der Sprachdateien.
-
-6. SPRACHOPTION
-   Das Installationsprogramm bietet bei der Installation eine Sprachauswahl an.
-   Die verfügbaren Sprachen hängen von den Übersetzungsdateien im
-   GitHub-Repository jedes Programms ab.
-   Die gewählte Sprache wird für alle installierten Programme übernommen.
-
-7. AKTUALISIERUNGEN
-   Dieses Installationsprogramm kann Updates für installierte Programme anbieten.
-   Updates werden unter derselben Lizenz verteilt.
-
-Durch Klicken auf «Akzeptieren und weiter» bestätigen Sie, dass Sie diese
-Bedingungen gelesen haben.
-'''
-eula_accept_label = "Ich habe diese Bedingungen gelesen und akzeptiere sie"
 accept_btn = "Akzeptieren und weiter"
 cancel_btn = "Abbrechen"
 tab_install = "Installieren"
@@ -62,20 +16,7 @@ n_selected = "{n}/{total} ausgewählt"
 language_label = "Sprache"
 desktop_label = "Desktop"
 start_menu_label = "Start"
-shortcut_mode_label = "Verknüpfungen beim Aktualisieren"
-shortcut_mode_help = "Für bereits installierte Programme. Verknüpfungen werden am Programm erkannt, das sie öffnen, auch wenn Sie sie verschoben oder umbenannt haben (Desktop-Ordner, Taskleiste, Startmenü). Desktop und Start gelten für neue Installationen, ohne Duplikate."
-shortcut_mode_update = "Vorhandene an ihrem Ort aktualisieren"
-shortcut_mode_missing = "Nur fehlende hinzufügen"
-shortcut_mode_recreate = "Auf dem Desktop / im Startmenü neu erstellen"
-shortcut_mode_leave = "Verknüpfungen nicht verändern"
-log_shortcuts_found = "{n} vorhandene Verknüpfung(en) gefunden"
-log_shortcuts_left = "Verknüpfungen unverändert gelassen"
-no_program_selected = "Kein Programm ausgewählt"
 install_n_programs = "{n} Programm(e) installieren"
-no_programs_installed = "Kein Rusty Suite-Programm ist installiert."
-no_programs_available = "Derzeit hat kein Programm ein herunterladbares Release."
-uninstall_warning = "Die Deinstallation löscht die Programmdateien und Verknüpfungen. Ihre Daten bleiben erhalten, außer Sie entscheiden sich, sie zu löschen."
-uninstall_n_programs = "{n} Programm(e) deinstallieren"
 badge_update = "AKT"
 badge_up_to_date = "aktuell"
 updates_available = "{n} Programm(e) zu aktualisieren"
@@ -86,121 +27,156 @@ others_title = "Weitere verfügbare Programme"
 others_hint = "Aktivieren Sie die Programme, die Sie installieren möchten."
 update_n_programs = "{n} Programm(e) aktualisieren"
 install_done = "Installation abgeschlossen"
-uninstall_done = "Deinstallation abgeschlossen"
 installing = "Installation läuft…"
 uninstalling = "Deinstallation läuft…"
 finished_with_errors = "Mit Fehlern beendet"
 result_counts = "{ok} erfolgreich, {errors} fehlgeschlagen. Das Protokoll nennt die Ursache."
 n_steps_done = "{n}/{total} Schritte erledigt"
 close_btn = "Schliessen"
-status_error = "Fehler: {msg}"
-running_title = "Geöffnete Programme"
-running_text = "Diese Programme sind geöffnet und werden aktualisiert:"
-running_help = "„Schließen und aktualisieren“ schließt sie sauber (das Programm speichert seine Arbeit), notfalls erzwungen. „Ignorieren“ installiert trotzdem: die neue Version gilt beim nächsten Start des Programms."
-running_close = "Schließen und aktualisieren"
-running_ignore = "Ignorieren"
 copy_btn = "Kopieren"
 copied = "Kopiert"
 loading = "Programmliste wird geladen…"
 loading_error = "Fehler: {error}"
-log_starting_install = "Installation wird gestartet von Branch {branch}"
-log_creating_install_dir = "Installationsverzeichnis wird erstellt: {path}"
-log_creating_data_dir = "Datenverzeichnis wird erstellt: {path}"
-log_checking_cert = "Zertifikat wird geprüft: {url}"
-log_installing_cert = "Öffentliches Zertifikat wird installiert"
-log_searching_asset = "Windows-Asset wird gesucht und heruntergeladen"
-log_copying_lang = "Ausgewählte Sprache wird kopiert: {lang}"
-log_creating_desktop = "Desktop-Verknüpfung wird erstellt"
-log_creating_start = "Startmenü-Verknüpfung wird erstellt"
-log_writing_record = "install.json wird geschrieben"
-log_install_done = "Installation abgeschlossen"
-log_no_release = "keine Release verfügbar"
-log_no_windows_asset = "kein Windows-Asset in der Release gefunden"
-status_certificate = "Zertifikat {name}"
-status_shortcuts = "Verknüpfungen {name}"
-status_uninstalling = "Deinstallation {name}"
-err_certificate = "Zertifikat: {error}"
-err_connection = "{name}: Verbindung fehlgeschlagen ({url}): {error}"
-err_http = "{name}: HTTP {status} für {url}"
-err_read = "{name}: Lesefehler ({url}): {error}"
-err_size = "{name}: falsche Grösse (erwartet {expected} B, erhalten {actual} B)"
-err_sha256 = '''
-{name}: ungültige SHA-256
-  erwartet: {expected}
-  berechnet: {actual}'''
-err_loading_thread = "interner Fehler: der Ladevorgang wurde unerwartet beendet"
-log_asset_info = "Asset: {asset} ({size})"
-log_size_verified = "Grösse überprüft: {size}"
-log_sha256_checking = "SHA-256 wird überprüft…"
-log_sha256_ok = "SHA-256 validiert"
-log_no_sha256 = "Keine .sha256-Datei vorhanden, nur Grössenprüfung"
-log_extracting_zip = "ZIP-Archiv wird entpackt"
-log_copying_to = "Wird kopiert nach {path}"
-log_user_install = "Keine Administratorrechte: Installation in Ihren Benutzerordner ({path})"
-log_starting_uninstall = "Deinstallation von {name} wird gestartet"
-log_removing = "Wird entfernt: {path}"
-log_dir_already_removed = "Installationsverzeichnis nicht gefunden (bereits entfernt): {path}"
-log_removing_shortcuts = "Verknüpfungen werden entfernt"
-log_uninstall_done = "Deinstallation abgeschlossen"
-log_cannot_remove = "Kann {path} nicht entfernen: {error}"
-log_retry_attempt = "Versuch {n}/{max}: {error}"
-log_retry_wait = "{n}s warten vor Wiederholung…"
-log_already_installed = "Bereits installiert (Version {version}), übersprungen"
-precheck_title = "Vorinstallationsprüfung"
-precheck_checking_conn = "GitHub-Verbindung wird geprüft…"
-precheck_conn_ok = "GitHub erreichbar ({ms} ms)"
-precheck_conn_failed = "GitHub nicht erreichbar: {error}"
-precheck_total_size = "Gesamtdownload: {size}"
-precheck_speed_test = "Verbindungsgeschwindigkeit wird gemessen…"
-precheck_speed = "Geschwindigkeit: {speed}"
-precheck_eta = "Geschätzte Zeit: {eta}"
-precheck_done = "Vorprüfung abgeschlossen"
 app_description = "Programme der Rusty Suite installieren und aktualisieren"
 programs_title = "Programme"
 options_title = "Optionen"
 mode_label = "Aktion"
-value_yes = "Ja"
-value_no = "Nein"
-value_accepted = "Akzeptiert"
-value_not_accepted = "Nicht akzeptiert"
 installed_folder = "Programmordner"
-data_folder = "Datenordner"
 check_updates = "Beim Start nach Updates suchen"
-err_rate_limit = "GitHub begrenzt vorübergehend die Anfragen. In einigen Minuten erneut versuchen."
 warn_rate_limit_title = "GitHub-Anfragelimit erreicht"
 warn_rate_limit_partial = "GitHub begrenzt vorübergehend die Anfragen. Einige Programme konnten nicht geprüft werden und werden nicht angezeigt. In einigen Minuten erneut versuchen; die angezeigten Programme können sofort installiert werden."
-data_dialog_title = "Daten gefunden"
-data_dialog_intro = "Diese Programme haben eigene Daten. Wählen Sie, was damit geschehen soll."
-data_dialog_intro_many = "Diese Programme haben wichtige Daten. Wählen Sie für jedes, was damit geschehen soll."
-data_apply_all = "Auf alle anwenden:"
-data_continue_btn = "Weiter"
-data_choice_keep = "Behalten"
-data_choice_delete = "Löschen"
-data_keep_all_btn = "Alle behalten"
-data_delete_all_btn = "Alle löschen"
-data_important_size = "Wichtig: {size}"
-data_kind_ssh_vault = "Verschlüsselter Tresor für SSH-Verbindungen"
-data_kind_ssh_profiles = "SSH-Verbindungsprofile"
-data_kind_saved_passwords = "Gespeicherte Passwörter"
-data_kind_ssh_host_keys = "Vertrauenswürdige Hostschlüssel (known_hosts)"
-data_kind_signing_vaults = "Zertifikatstresore und Signaturschlüssel"
-data_kind_audit_log = "Prüfprotokoll der Signaturen"
-data_kind_share_config = "Konfiguration, Konten und Freigaben"
-data_kind_share_trash = "Papierkorb der Freigaben (gelöschte Dateien)"
-data_kind_net_profiles = "Netzwerkprofile"
-data_kind_qr_library = "QR-Code-Bibliothek"
-data_kind_signature_projects = "E-Mail-Signaturprojekte"
-data_kind_qr_styles = "Gespeicherte QR-Stile"
-data_kind_hash_profiles = "Prüfprofile"
-data_kind_settings = "Einstellungen"
-data_kind_history = "Verlauf"
-data_kind_other = "Weitere Daten"
-data_disposable_note = "Protokolle, Caches und Update-Sicherungen werden mit dem Programm entfernt."
-log_data_disposable = "Temporäre Daten entfernt: {path}"
-data_trash_hint = "Gelöschte Daten kommen nach Möglichkeit in den Papierkorb; andernfalls werden sie dauerhaft gelöscht."
-data_delete_btn = "Alles löschen"
-data_keep_btn = "Wichtige Daten behalten"
-data_cancel_btn = "Abbrechen"
-log_data_kept = "Daten behalten: {path}"
-log_data_trashed = "Daten in den Papierkorb verschoben: {path}"
-log_data_deleted = "Daten dauerhaft gelöscht: {path}"
+
+[eula]
+title = "Lizenz und Nutzungsbedingungen"
+text = "LIZENZ UND NUTZUNGSBEDINGUNGEN - RUSTY SUITE\n=============================================\n\n1. LIZENZ\n   Die Programme der Rusty Suite und dieses Installationsprogramm sind freie\n   Software, © rusty-suite, lizenziert unter der GNU General Public License,\n   Version 3 oder (nach Ihrer Wahl) jeder späteren Version (GPL-3.0-or-later).\n   Sie dürfen sie gemäss dieser Lizenz nutzen, untersuchen, weitergeben und\n   verändern: https://www.gnu.org/licenses/gpl-3.0.html\n\n2. VERANTWORTUNGSVOLLE NUTZUNG\n   Sie bleiben dafür verantwortlich, die Programme im Einklang mit dem\n   geltenden Recht zu nutzen. Dieser Hinweis schränkt die Rechte der GPL nicht ein.\n\n3. KEINE GEWÄHRLEISTUNG\n   Wie in der GPL festgelegt, werden die Programme «wie besehen» und ohne\n   jede Gewährleistung bereitgestellt. Soweit gesetzlich zulässig, haften die\n   Autoren nicht für direkte oder indirekte Schäden aus ihrer Nutzung.\n\n4. LIZENZEN DRITTER\n   Jedes Programm enthält Bibliotheken unter eigenen Open-Source-Lizenzen\n   (MIT, Apache-2.0, ...), die im jeweiligen GitHub-Repository aufgeführt sind.\n\n5. DATENSCHUTZ (DSGVO / DSG)\n   - Dieses Installationsprogramm und die Programme der Rusty Suite erheben,\n     übertragen oder speichern keine personenbezogenen Daten.\n   - Es gibt kein Tracking, keine Telemetrie und keine Analyse.\n   - Die einzigen Netzwerkzugriffe sind: Herunterladen der Programme von\n     GitHub, Überprüfung der Zertifikate und Herunterladen der Sprachdateien.\n\n6. SPRACHOPTION\n   Das Installationsprogramm bietet bei der Installation eine Sprachauswahl an.\n   Die verfügbaren Sprachen hängen von den Übersetzungsdateien im\n   GitHub-Repository jedes Programms ab.\n   Die gewählte Sprache wird für alle installierten Programme übernommen.\n\n7. AKTUALISIERUNGEN\n   Dieses Installationsprogramm kann Updates für installierte Programme anbieten.\n   Updates werden unter derselben Lizenz verteilt.\n\nDurch Klicken auf «Akzeptieren und weiter» bestätigen Sie, dass Sie diese\nBedingungen gelesen haben.\n"
+accept_label = "Ich habe diese Bedingungen gelesen und akzeptiere sie"
+
+[shortcut]
+mode_label = "Verknüpfungen beim Aktualisieren"
+mode_help = "Für bereits installierte Programme. Verknüpfungen werden am Programm erkannt, das sie öffnen, auch wenn Sie sie verschoben oder umbenannt haben (Desktop-Ordner, Taskleiste, Startmenü). Desktop und Start gelten für neue Installationen, ohne Duplikate."
+mode_update = "Vorhandene an ihrem Ort aktualisieren"
+mode_missing = "Nur fehlende hinzufügen"
+mode_recreate = "Auf dem Desktop / im Startmenü neu erstellen"
+mode_leave = "Verknüpfungen nicht verändern"
+
+[log]
+shortcuts_found = "{n} vorhandene Verknüpfung(en) gefunden"
+shortcuts_left = "Verknüpfungen unverändert gelassen"
+starting_install = "Installation wird gestartet von Branch {branch}"
+creating_install_dir = "Installationsverzeichnis wird erstellt: {path}"
+creating_data_dir = "Datenverzeichnis wird erstellt: {path}"
+checking_cert = "Zertifikat wird geprüft: {url}"
+installing_cert = "Öffentliches Zertifikat wird installiert"
+searching_asset = "Windows-Asset wird gesucht und heruntergeladen"
+copying_lang = "Ausgewählte Sprache wird kopiert: {lang}"
+creating_desktop = "Desktop-Verknüpfung wird erstellt"
+creating_start = "Startmenü-Verknüpfung wird erstellt"
+writing_record = "install.json wird geschrieben"
+install_done = "Installation abgeschlossen"
+no_release = "keine Release verfügbar"
+no_windows_asset = "kein Windows-Asset in der Release gefunden"
+asset_info = "Asset: {asset} ({size})"
+size_verified = "Grösse überprüft: {size}"
+sha256_checking = "SHA-256 wird überprüft…"
+sha256_ok = "SHA-256 validiert"
+no_sha256 = "Keine .sha256-Datei vorhanden, nur Grössenprüfung"
+extracting_zip = "ZIP-Archiv wird entpackt"
+copying_to = "Wird kopiert nach {path}"
+user_install = "Keine Administratorrechte: Installation in Ihren Benutzerordner ({path})"
+starting_uninstall = "Deinstallation von {name} wird gestartet"
+removing = "Wird entfernt: {path}"
+dir_already_removed = "Installationsverzeichnis nicht gefunden (bereits entfernt): {path}"
+removing_shortcuts = "Verknüpfungen werden entfernt"
+uninstall_done = "Deinstallation abgeschlossen"
+cannot_remove = "Kann {path} nicht entfernen: {error}"
+retry_attempt = "Versuch {n}/{max}: {error}"
+retry_wait = "{n}s warten vor Wiederholung…"
+already_installed = "Bereits installiert (Version {version}), übersprungen"
+data_disposable = "Temporäre Daten entfernt: {path}"
+data_kept = "Daten behalten: {path}"
+data_trashed = "Daten in den Papierkorb verschoben: {path}"
+data_deleted = "Daten dauerhaft gelöscht: {path}"
+
+[no]
+program_selected = "Kein Programm ausgewählt"
+programs_installed = "Kein Rusty Suite-Programm ist installiert."
+programs_available = "Derzeit hat kein Programm ein herunterladbares Release."
+
+[uninstall]
+warning = "Die Deinstallation löscht die Programmdateien und Verknüpfungen. Ihre Daten bleiben erhalten, außer Sie entscheiden sich, sie zu löschen."
+n_programs = "{n} Programm(e) deinstallieren"
+done = "Deinstallation abgeschlossen"
+
+[status]
+error = "Fehler: {msg}"
+certificate = "Zertifikat {name}"
+shortcuts = "Verknüpfungen {name}"
+uninstalling = "Deinstallation {name}"
+
+[running]
+title = "Geöffnete Programme"
+text = "Diese Programme sind geöffnet und werden aktualisiert:"
+help = "„Schließen und aktualisieren“ schließt sie sauber (das Programm speichert seine Arbeit), notfalls erzwungen. „Ignorieren“ installiert trotzdem: die neue Version gilt beim nächsten Start des Programms."
+close = "Schließen und aktualisieren"
+ignore = "Ignorieren"
+
+[err]
+certificate = "Zertifikat: {error}"
+connection = "{name}: Verbindung fehlgeschlagen ({url}): {error}"
+http = "{name}: HTTP {status} für {url}"
+read = "{name}: Lesefehler ({url}): {error}"
+size = "{name}: falsche Grösse (erwartet {expected} B, erhalten {actual} B)"
+sha256 = "{name}: ungültige SHA-256\n  erwartet: {expected}\n  berechnet: {actual}"
+loading_thread = "interner Fehler: der Ladevorgang wurde unerwartet beendet"
+rate_limit = "GitHub begrenzt vorübergehend die Anfragen. In einigen Minuten erneut versuchen."
+
+[precheck]
+title = "Vorinstallationsprüfung"
+checking_conn = "GitHub-Verbindung wird geprüft…"
+conn_ok = "GitHub erreichbar ({ms} ms)"
+conn_failed = "GitHub nicht erreichbar: {error}"
+total_size = "Gesamtdownload: {size}"
+speed_test = "Verbindungsgeschwindigkeit wird gemessen…"
+speed = "Geschwindigkeit: {speed}"
+eta = "Geschätzte Zeit: {eta}"
+done = "Vorprüfung abgeschlossen"
+
+[value]
+yes = "Ja"
+no = "Nein"
+accepted = "Akzeptiert"
+not_accepted = "Nicht akzeptiert"
+
+[data]
+folder = "Datenordner"
+dialog_title = "Daten gefunden"
+dialog_intro = "Diese Programme haben eigene Daten. Wählen Sie, was damit geschehen soll."
+dialog_intro_many = "Diese Programme haben wichtige Daten. Wählen Sie für jedes, was damit geschehen soll."
+apply_all = "Auf alle anwenden:"
+continue_btn = "Weiter"
+choice_keep = "Behalten"
+choice_delete = "Löschen"
+keep_all_btn = "Alle behalten"
+delete_all_btn = "Alle löschen"
+important_size = "Wichtig: {size}"
+kind_ssh_vault = "Verschlüsselter Tresor für SSH-Verbindungen"
+kind_ssh_profiles = "SSH-Verbindungsprofile"
+kind_saved_passwords = "Gespeicherte Passwörter"
+kind_ssh_host_keys = "Vertrauenswürdige Hostschlüssel (known_hosts)"
+kind_signing_vaults = "Zertifikatstresore und Signaturschlüssel"
+kind_audit_log = "Prüfprotokoll der Signaturen"
+kind_share_config = "Konfiguration, Konten und Freigaben"
+kind_share_trash = "Papierkorb der Freigaben (gelöschte Dateien)"
+kind_net_profiles = "Netzwerkprofile"
+kind_qr_library = "QR-Code-Bibliothek"
+kind_signature_projects = "E-Mail-Signaturprojekte"
+kind_qr_styles = "Gespeicherte QR-Stile"
+kind_hash_profiles = "Prüfprofile"
+kind_settings = "Einstellungen"
+kind_history = "Verlauf"
+kind_other = "Weitere Daten"
+disposable_note = "Protokolle, Caches und Update-Sicherungen werden mit dem Programm entfernt."
+trash_hint = "Gelöschte Daten kommen nach Möglichkeit in den Papierkorb; andernfalls werden sie dauerhaft gelöscht."
+delete_btn = "Alles löschen"
+keep_btn = "Wichtige Daten behalten"
+cancel_btn = "Abbrechen"

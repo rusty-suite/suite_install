@@ -186,14 +186,14 @@ impl InstallerApp {
         app.apply_language(&cc.egui_ctx);
         if let Some(v) = rolled_back {
             let t = app.t();
-            let text = t.lang.tf("kit.update_restored_text", &[("version", &v)]);
-            app.toasts.push(Tone::Warning, t.lang.t("kit.update_restored"), text);
+            let text = t.tf("kit.update_restored_text", &[("version", &v)]);
+            app.toasts.push(Tone::Warning, t.t("kit.update_restored"), text);
         }
         app.start_loading(0.0);
         app
     }
 
-    fn t(&self) -> &'static i18n::Translations {
+    fn t(&self) -> &'static rusty_core::Lang {
         i18n::get(&self.state.install_options.selected_language)
     }
 
@@ -204,7 +204,7 @@ impl InstallerApp {
         }
         self.shown_language = self.state.install_options.selected_language.clone();
         let t = self.t();
-        ui::set_texts(ctx, ui::KitTexts::from_lookup(|k| t.lang.t(k)));
+        ui::set_texts(ctx, ui::KitTexts::from_lookup(|k| t.t(k)));
         let stem = i18n::stem_of(&self.shown_language).to_string();
         if self.settings.common.language != stem {
             self.settings.common.language = stem;
@@ -231,12 +231,12 @@ impl InstallerApp {
         }
         let Some(handle) = self.load_handle.take() else { return };
         let t = self.t();
-        match handle.join().unwrap_or_else(|_| Err(t.err_loading_thread.clone())) {
+        match handle.join().unwrap_or_else(|_| Err(t.t("err.loading_thread"))) {
             Ok(loaded) => {
                 logger::write("main", "INFO", &format!("Chargement OK: {} programme(s), {} langue(s) GitHub", loaded.programs.len(), loaded.common_languages.len()));
                 if loaded.rate_limited {
                     // Message clair : réessayer plus tard ; les programmes déjà résolus restent installables.
-                    self.toasts.push(Tone::Warning, t.warn_rate_limit_title.clone(), t.warn_rate_limit_partial.clone());
+                    self.toasts.push(Tone::Warning, t.t("ui.warn_rate_limit_title"), t.t("ui.warn_rate_limit_partial"));
                 }
                 self.state.programs = loaded.programs;
                 self.state.common_languages = loaded.common_languages;
@@ -247,7 +247,7 @@ impl InstallerApp {
             Err(e) => {
                 logger::write("main", "ERROR", &format!("Chargement échoué: {e}"));
                 // Limite GitHub : message traduit (la réponse brute contient l'adresse IP).
-                let e = if github::is_rate_limited_error(&e) { t.err_rate_limit.clone() } else { e };
+                let e = if github::is_rate_limited_error(&e) { t.t("err.rate_limit") } else { e };
                 self.state.loading_error = Some(e);
                 self.logo.finish(false, now);
             }
@@ -279,24 +279,24 @@ impl InstallerApp {
             ctx,
             "running_programs",
             ui::icons::phosphor::WARNING,
-            &t.running_title,
+            &t.t("running.title"),
             &mut pending.open,
             |ui_| {
-                ui_.label(Text::Body.rich(&t.running_text).color(ui::tokens::TEXT_SECONDARY));
+                ui_.label(Text::Body.rich(t.t("running.text")).color(ui::tokens::TEXT_SECONDARY));
                 for n in &names {
                     ui_.label(Text::BodyStrong.rich(format!("• {n}")).color(ui::tokens::TEXT_PRIMARY));
                 }
                 ui_.add_space(ui::tokens::SPACE_2);
-                ui_.label(Text::Caption.rich(&t.running_help).color(ui::tokens::TEXT_MUTED));
+                ui_.label(Text::Caption.rich(t.t("running.help")).color(ui::tokens::TEXT_MUTED));
             },
             |ui_| {
-                if ui::button(ui_, &t.running_close, ButtonKind::Primary).clicked() {
+                if ui::button(ui_, &t.t("running.close"), ButtonKind::Primary).clicked() {
                     close = true;
                 }
-                if ui::button(ui_, &t.running_ignore, ButtonKind::Secondary).clicked() {
+                if ui::button(ui_, &t.t("running.ignore"), ButtonKind::Secondary).clicked() {
                     ignore = true;
                 }
-                if ui::button(ui_, &t.cancel_btn, ButtonKind::Quiet).clicked() {
+                if ui::button(ui_, &t.t("ui.cancel_btn"), ButtonKind::Quiet).clicked() {
                     cancel = true;
                 }
             },
@@ -428,7 +428,7 @@ impl InstallerApp {
                 }
                 Err(e) => {
                     self.show_update = false;
-                    let title = self.t().lang.t("kit.update_failed");
+                    let title = self.t().t("kit.update_failed");
                     self.toasts.push(Tone::Error, title, e);
                 }
             }
@@ -437,7 +437,7 @@ impl InstallerApp {
 
     fn start_self_update(&mut self) {
         let Some(release) = self.update.clone() else { return };
-        let checksum_text = self.t().lang.t("kit.update_checksum");
+        let checksum_text = self.t().t("kit.update_checksum");
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let r = update::install(&release, VERSION, &data_dir(), &user_agent()).map_err(|e| match e {
@@ -463,10 +463,10 @@ impl eframe::App for InstallerApp {
         self.apply_language(ctx);
         let t = self.t();
 
-        let info = ui::AppInfo { name: t.app_title.clone(), description: t.app_description.clone(), version: VERSION.into() };
-        let code = t.lang.code();
+        let info = ui::AppInfo { name: t.t("ui.app_title"), description: t.t("ui.app_description"), version: VERSION.into() };
+        let code = t.code();
         let mut action = ui::app_header(ctx, &mut self.logo, &info, &code);
-        let languages = t.lang.tf("kit.languages_count", &[("count", &screens::language::BASE_LANGUAGES.len().to_string())]);
+        let languages = t.tf("kit.languages_count", &[("count", &screens::language::BASE_LANGUAGES.len().to_string())]);
         let update_version = self.update.as_ref().map(|r| r.version.clone());
         let a = ui::status_bar(ctx, &ui::StatusInfo { online: self.online, languages: &languages, update: update_version.as_deref(), version: VERSION });
         if a != ChromeAction::None {
@@ -493,12 +493,12 @@ impl eframe::App for InstallerApp {
                         big.start(0.0);
                     }
                     rusty_ui::rusty_logo::ui::logo(ui, &mut big, 96.0);
-                    ui.label(Text::Body.rich(&t.loading).color(ui::tokens::TEXT_SECONDARY));
+                    ui.label(Text::Body.rich(t.t("ui.loading")).color(ui::tokens::TEXT_SECONDARY));
                 });
                 if let Some(err) = &self.state.loading_error {
-                    screens::error_box::show(ui, "loading", &t.loading_error.replace("{error}", "").trim_end_matches([' ', ':']).to_string(), err, &t.copy_btn, &t.copied);
+                    screens::error_box::show(ui, "loading", &t.t("ui.loading_error").replace("{error}", "").trim_end_matches([' ', ':']).to_string(), err, &t.t("ui.copy_btn"), &t.t("ui.copied"));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui::button(ui, &t.lang.t("kit.retry"), ButtonKind::Primary).clicked() {
+                        if ui::button(ui, &t.t("kit.retry"), ButtonKind::Primary).clicked() {
                             retry = true;
                         }
                     });
@@ -567,15 +567,15 @@ impl InstallerApp {
     /// Fenêtres communes : paramètres, langue, à propos, mise à jour.
     fn windows(&mut self, ctx: &egui::Context) {
         let t = self.t();
-        let tr = |k: &str| t.lang.t(k);
+        let tr = |k: &str| t.t(k);
 
         // Paramètres : mises à jour automatiques, journal, à propos.
         let mut open = self.show_settings;
         let mut check = self.settings.common.check_updates;
         let (mut about, mut log) = (false, false);
         ui::dialog(ctx, "settings", ui::icons::GEAR, &tr("kit.settings"), &mut open, |ui| {
-            ui::setting_row(ui, &t.lang.t("ui.check_updates"), None, |ui| {
-                let v = if check { t.value_yes.clone() } else { t.value_no.clone() };
+            ui::setting_row(ui, &t.t("ui.check_updates"), None, |ui| {
+                let v = if check { t.t("value.yes") } else { t.t("value.no") };
                 ui::slider2(ui, &mut check, &v);
             });
         }, |ui| {
@@ -610,7 +610,7 @@ impl InstallerApp {
             }
         }
 
-        let info = ui::AppInfo { name: t.app_title.clone(), description: t.app_description.clone(), version: VERSION.into() };
+        let info = ui::AppInfo { name: t.t("ui.app_title"), description: t.t("ui.app_description"), version: VERSION.into() };
         ui::about_window(ctx, &mut self.show_about, &tr, &info, LICENSE, REPOSITORY, "rusty-suite");
 
         if let Some(v) = self.update.as_ref().map(|r| r.version.clone()) {
