@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Modifié
+- Les nouveaux programmes de la suite sont découverts tout seuls dès leur publication, sans mise à jour de l'installeur : la liste des dépôts de l'organisation est demandée à chaque lancement de façon conditionnelle (hors quota de GitHub quand elle n'a pas changé) et gardée sur le disque pour les moments où GitHub ne répond pas. La liste intégrée ne sert plus qu'au tout premier lancement hors ligne.
+
 ## [0.12.2] - 2026-12-22
 
 ### Ajouté

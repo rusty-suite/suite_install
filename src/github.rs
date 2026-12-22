@@ -3,8 +3,10 @@
 //
 // Tout passe par les points d'accès web de GitHub (voir `web.rs`), pas par l'API REST
 // limitée à 60 requêtes/heure :
-//   - liste des programmes : liste intégrée `KNOWN_REPOS` (à étendre ici quand un
-//     programme est ajouté), complétée par UN SEUL appel d'API facultatif ;
+//   - liste des programmes : dépôts publics de l'organisation, par UN SEUL appel d'API
+//     conditionnel (réponse « inchangé » hors quota), gardé sur le disque : un programme
+//     publié apparaît tout seul, sans recompiler l'installeur. La liste intégrée
+//     `KNOWN_REPOS` ne sert qu'au tout premier lancement sans réseau ni liste gardée ;
 //   - dernière release : redirection de `…/releases/latest` ;
 //   - fichiers d'une release : lus dans `SHA256SUMS` (publié avec chaque release),
 //     taille obtenue par un HEAD sur le téléchargement.
@@ -17,9 +19,9 @@ use serde::Deserialize;
 pub use web::raw_url;
 use web::ORG;
 
-/// Programmes connus de la suite. Liste intégrée : évite de lister l'organisation par
-/// l'API à chaque lancement. Un nouveau programme s'ajoute ici (ou apparaît tout seul
-/// quand l'appel d'API facultatif réussit).
+/// Programmes connus de la suite : secours du tout premier lancement (pas de réseau, pas
+/// de liste gardée). Inutile d'y ajouter les nouveaux programmes : ils sont découverts
+/// par la liste de l'organisation (voir `fetch_org_repos`).
 pub const KNOWN_REPOS: &[&str] = &[
     "rusty_bssh",
     "rusty_checklist",
@@ -99,16 +101,32 @@ pub fn merge_repos(api: Vec<GithubRepo>) -> Vec<GithubRepo> {
     repos
 }
 
-/// Liste des programmes : liste intégrée + au plus un appel d'API (échec toléré).
-pub fn fetch_org_repos() -> Vec<GithubRepo> {
-    let api = match web::api_org_repos_json().and_then(|json| serde_json::from_str::<Vec<GithubRepo>>(&json).map_err(|e| e.to_string())) {
-        Ok(repos) => repos,
+/// Liste des programmes : liste de l'organisation (demande conditionnelle, gardée sur le
+/// disque dans `dir`), fusionnée avec la liste intégrée. Sans réponse de GitHub, la
+/// dernière liste gardée sert ; les échecs ne bloquent jamais.
+pub fn fetch_org_repos_in(dir: &std::path::Path) -> Vec<GithubRepo> {
+    let cache = web::load_repo_cache(dir);
+    let body = match web::api_org_repos(cache.as_ref().and_then(|c| c.etag.as_deref())) {
+        Ok(web::RepoListReply::Changed(fresh)) => {
+            web::save_repo_cache(dir, &fresh);
+            Some(fresh.body)
+        }
+        Ok(web::RepoListReply::Unchanged) => cache.map(|c| c.body),
         Err(e) => {
-            crate::logger::write("github", "INFO", &format!("Liste d'API indisponible ({e}), liste intégrée utilisée"));
-            Vec::new()
+            crate::logger::write("github", "INFO", &format!("Liste d'API indisponible ({e}), liste gardée ou intégrée utilisée"));
+            cache.map(|c| c.body)
         }
     };
-    merge_repos(api)
+    merge_repos(parse_repos(body.as_deref()))
+}
+
+/// Dépôts lus dans le texte JSON de la liste (vide si absent ou illisible).
+pub fn parse_repos(body: Option<&str>) -> Vec<GithubRepo> {
+    body.and_then(|b| serde_json::from_str::<Vec<GithubRepo>>(b).ok()).unwrap_or_default()
+}
+
+pub fn fetch_org_repos() -> Vec<GithubRepo> {
+    fetch_org_repos_in(&crate::data_dir())
 }
 
 /// Fichiers d'une release d'après le contenu de `SHA256SUMS` (tailles inconnues).
@@ -386,10 +404,42 @@ mod tests {
         assert_eq!(update::tag_from_location("https://github.com/rusty-suite/r/releases"), None);
     }
 
+    /// Un programme absent de la liste intégrée est proposé dès que la liste de
+    /// l'organisation le contient, et reste connu (liste gardée) quand GitHub ne répond pas.
+    #[test]
+    fn new_programs_come_from_the_org_list_without_rebuilding() {
+        let api = r#"[{"name":"rusty_future_app","description":"New","default_branch":"main"},{"name":"rusty_kit"},{"name":"rusty_x_server"}]"#;
+        let repos = merge_repos(parse_repos(Some(api)));
+        assert!(repos.iter().any(|r| r.name == "rusty_future_app"), "nouveau programme découvert");
+        assert!(!repos.iter().any(|r| r.name == "rusty_kit" || r.name == "rusty_x_server"), "exclus et serveurs retirés");
+        assert!(repos.iter().any(|r| r.name == "rusty_photo"), "liste intégrée gardée");
+        // Liste gardée relue telle quelle.
+        let dir = std::env::temp_dir().join(format!("suite_install_cache_{}", std::process::id()));
+        let c = web::RepoListCache { etag: Some("\"abc\"".into()), body: api.into() };
+        web::save_repo_cache(&dir, &c);
+        assert_eq!(web::load_repo_cache(&dir), Some(c));
+        assert!(merge_repos(parse_repos(web::load_repo_cache(&dir).map(|c| c.body).as_deref())).iter().any(|r| r.name == "rusty_future_app"));
+        let _ = std::fs::remove_dir_all(&dir);
+        // Texte illisible : rien ne casse, la liste intégrée reste.
+        assert_eq!(merge_repos(parse_repos(Some("not json"))).len(), KNOWN_REPOS.len());
+    }
+
     #[test]
     fn rate_limit_error_is_recognised() {
         assert!(is_rate_limited_error(RATE_LIMITED));
         assert!(!is_rate_limited_error("timeout"));
+    }
+
+    /// Réseau : la liste de l'organisation contient rusty_mockup (absent de la liste
+    /// intégrée) et porte une étiquette de version pour les demandes suivantes.
+    #[test]
+    #[ignore]
+    fn live_org_list_finds_new_programs() {
+        let dir = std::env::temp_dir().join(format!("suite_install_live_{}", std::process::id()));
+        let repos = fetch_org_repos_in(&dir);
+        assert!(repos.iter().any(|r| r.name == "rusty_mockup"), "{:?}", repos.iter().map(|r| &r.name).collect::<Vec<_>>());
+        assert!(web::load_repo_cache(&dir).and_then(|c| c.etag).is_some(), "étiquette gardée");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// Network test against the real organisation: run with `cargo test -- --ignored`.
