@@ -207,19 +207,62 @@ pub fn measure_speed() -> Result<u64, String> {
     Ok((bytes.len() as f64 / secs) as u64)
 }
 
-/// Une seule requête d'API de la session : liste des dépôts publics (texte JSON).
-/// Les échecs (dont la limite de débit) ne bloquent rien : l'appelant retombe sur la
-/// liste intégrée, et le drapeau `is_limited` n'est pas touché (quota séparé du web).
-pub fn api_org_repos_json() -> Result<String, String> {
-    static ONCE: OnceLock<Result<String, String>> = OnceLock::new();
+/// Liste des dépôts publics (texte JSON) gardée sur le disque avec son étiquette de
+/// version (`ETag`) : les nouveaux programmes apparaissent sans recompiler l'installeur.
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct RepoListCache {
+    pub etag: Option<String>,
+    pub body: String,
+}
+
+/// Fichier de la liste gardée.
+pub fn repo_cache_path(dir: &std::path::Path) -> std::path::PathBuf {
+    dir.join("repos_cache.json")
+}
+
+pub fn load_repo_cache(dir: &std::path::Path) -> Option<RepoListCache> {
+    std::fs::read_to_string(repo_cache_path(dir)).ok().and_then(|t| serde_json::from_str(&t).ok())
+}
+
+pub fn save_repo_cache(dir: &std::path::Path, c: &RepoListCache) {
+    if let Ok(text) = serde_json::to_string(c) {
+        let _ = std::fs::create_dir_all(dir);
+        let _ = std::fs::write(repo_cache_path(dir), text);
+    }
+}
+
+/// Résultat d'une demande conditionnelle de la liste.
+#[derive(Debug, Clone, PartialEq)]
+pub enum RepoListReply {
+    /// Liste changée (nouveau texte et nouvelle étiquette).
+    Changed(RepoListCache),
+    /// Inchangée depuis l'étiquette envoyée (réponse 304, hors quota de GitHub).
+    Unchanged,
+}
+
+/// Une seule requête d'API de la session : liste des dépôts publics, **conditionnelle**
+/// (`If-None-Match`) quand une liste est déjà gardée. GitHub ne décompte pas les réponses
+/// 304 de la limite de 60 requêtes/heure : on peut demander à chaque lancement.
+/// Les échecs (dont la limite) ne bloquent rien : l'appelant reprend la liste gardée.
+pub fn api_org_repos(etag: Option<&str>) -> Result<RepoListReply, String> {
+    static ONCE: OnceLock<Result<RepoListReply, String>> = OnceLock::new();
     ONCE.get_or_init(|| {
         let url = format!("https://api.github.com/users/{ORG}/repos?per_page=100&type=public");
         crate::logger::write("web", "INFO", &format!("GET {url}"));
-        let resp = client()?.get(&url).send().map_err(|e| e.to_string())?;
+        let mut req = client()?.get(&url);
+        if let Some(tag) = etag {
+            req = req.header(reqwest::header::IF_NONE_MATCH, tag);
+        }
+        let resp = req.send().map_err(|e| e.to_string())?;
+        if resp.status() == reqwest::StatusCode::NOT_MODIFIED {
+            return Ok(RepoListReply::Unchanged);
+        }
         if !resp.status().is_success() {
             return Err(format!("HTTP {}", resp.status()));
         }
-        resp.text().map_err(|e| e.to_string())
+        let etag = resp.headers().get(reqwest::header::ETAG).and_then(|v| v.to_str().ok()).map(str::to_string);
+        let body = resp.text().map_err(|e| e.to_string())?;
+        Ok(RepoListReply::Changed(RepoListCache { etag, body }))
     })
     .clone()
 }
