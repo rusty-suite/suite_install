@@ -3,17 +3,17 @@
 //! Un slider choisit l'action (charte : choix à 2 positions). Chaque programme a son
 //! slider de sélection ; seules les releases vérifiées installables sont proposées.
 
-use crate::i18n::Translations;
+use rusty_core::Lang;
 use crate::screens::language::{language_label, BASE_LANGUAGES};
 use crate::state::{AppState, ListMode, ProgramEntry};
 use rusty_ui::{self as ui, ButtonKind, Text, Tone};
 
 /// Renvoie (installer, désinstaller) quand l'utilisateur lance l'action.
-pub fn show(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> (bool, bool) {
+pub fn show(ui: &mut egui::Ui, state: &mut AppState, t: &Lang) -> (bool, bool) {
     let mut uninstall_mode = state.list_mode == ListMode::Uninstall;
     ui::card(ui, |ui| {
-        ui::setting_row(ui, &t.mode_label, None, |ui| {
-            let value = if uninstall_mode { t.tab_uninstall.clone() } else { t.tab_install.clone() };
+        ui::setting_row(ui, &t.t("ui.mode_label"), None, |ui| {
+            let value = if uninstall_mode { t.t("ui.tab_uninstall") } else { t.t("ui.tab_install") };
             ui::slider2(ui, &mut uninstall_mode, &value);
         });
     });
@@ -43,16 +43,16 @@ fn installed(p: &ProgramEntry) -> bool {
 }
 
 /// En-tête de liste : titre, compteur, boutons tout sélectionner / désélectionner.
-fn list_header(ui: &mut egui::Ui, state: &mut AppState, t: &Translations, filter: fn(&ProgramEntry) -> bool) {
+fn list_header(ui: &mut egui::Ui, state: &mut AppState, t: &Lang, filter: fn(&ProgramEntry) -> bool) {
     let (n, total) = selected_count(&state.programs, filter);
     ui.horizontal(|ui| {
-        ui.label(Text::Overline.rich(&t.programs_title).color(ui::tokens::TEXT_MUTED));
-        ui.label(Text::Caption.rich(t.n_selected.replace("{n}", &n.to_string()).replace("{total}", &total.to_string())).color(ui::tokens::TEXT_SECONDARY));
+        ui.label(Text::Overline.rich(t.t("ui.programs_title")).color(ui::tokens::TEXT_MUTED));
+        ui.label(Text::Caption.rich(t.t("ui.n_selected").replace("{n}", &n.to_string()).replace("{total}", &total.to_string())).color(ui::tokens::TEXT_SECONDARY));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui::button(ui, &t.deselect_all, ButtonKind::Quiet).clicked() {
+            if ui::button(ui, &t.t("ui.deselect_all"), ButtonKind::Quiet).clicked() {
                 set_all(&mut state.programs, filter, false);
             }
-            if ui::button(ui, &t.select_all, ButtonKind::Quiet).clicked() {
+            if ui::button(ui, &t.t("ui.select_all"), ButtonKind::Quiet).clicked() {
                 set_all(&mut state.programs, filter, true);
             }
         });
@@ -60,15 +60,15 @@ fn list_header(ui: &mut egui::Ui, state: &mut AppState, t: &Translations, filter
 }
 
 /// Une carte de programmes (installés ou non) avec leur statut et leur interrupteur.
-fn program_card(ui: &mut egui::Ui, programs: &mut [ProgramEntry], t: &Translations, filter: impl Fn(&ProgramEntry) -> bool) {
+fn program_card(ui: &mut egui::Ui, programs: &mut [ProgramEntry], t: &Lang, filter: impl Fn(&ProgramEntry) -> bool) {
     ui::card(ui, |ui| {
         let n = programs.iter().filter(|p| filter(p)).count();
         for (i, p) in programs.iter_mut().filter(|p| filter(p)).enumerate() {
             let available = p.release.as_ref().map(|r| r.tag_name.clone()).unwrap_or_default();
             // Statut en texte (pas seulement en couleur) : version installée, mise à jour.
             let status = match (&p.installed_version, p.needs_update) {
-                (Some(v), true) => format!("{} · {v} → {available}", t.badge_update),
-                (Some(v), false) => format!("{} · {v}", t.badge_up_to_date),
+                (Some(v), true) => format!("{} · {v} → {available}", t.t("ui.badge_update")),
+                (Some(v), false) => format!("{} · {v}", t.t("ui.badge_up_to_date")),
                 (None, _) => available.clone(),
             };
             let desc = p.repo.description.clone().unwrap_or_default();
@@ -76,7 +76,7 @@ fn program_card(ui: &mut egui::Ui, programs: &mut [ProgramEntry], t: &Translatio
             let langs = p.languages.iter().map(|l| language_label(l)).collect::<Vec<_>>().join(" · ");
             let help = [status, desc, langs].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("
 ");
-            let value = if p.selected { t.value_yes.clone() } else { t.value_no.clone() };
+            let value = if p.selected { t.t("value.yes") } else { t.t("value.no") };
             ui::setting_row(ui, &p.repo.name, Some(&help), |ui| {
                 ui::slider2(ui, &mut p.selected, &value);
             });
@@ -91,9 +91,9 @@ fn needs_update(p: &ProgramEntry) -> bool {
     p.installable && p.needs_update
 }
 
-fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bool {
+fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Lang) -> bool {
     if !state.programs.iter().any(installable) {
-        ui::banner(ui, Tone::Info, &t.no_programs_available, None);
+        ui::banner(ui, Tone::Info, &t.t("no.programs_available"), None);
         return false;
     }
     let mut start = false;
@@ -101,16 +101,16 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
     // État des programmes déjà installés : mises à jour disponibles, ou tout est à jour.
     let updates: Vec<String> = state.programs.iter().filter(|p| needs_update(p)).map(|p| p.repo.name.clone()).collect();
     if !updates.is_empty() {
-        ui::banner(ui, Tone::Warning, &t.updates_available.replace("{n}", &updates.len().to_string()), Some(&updates.join(" · ")));
+        ui::banner(ui, Tone::Warning, &t.t("ui.updates_available").replace("{n}", &updates.len().to_string()), Some(&updates.join(" · ")));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Raccourci : seulement les mises à jour, sans toucher aux autres programmes.
-            if ui::button(ui, &t.update_all_btn, ButtonKind::Primary).clicked() {
+            if ui::button(ui, &t.t("ui.update_all_btn"), ButtonKind::Primary).clicked() {
                 state.programs.iter_mut().for_each(|p| p.selected = needs_update(p));
                 start = true;
             }
         });
     } else if state.programs.iter().any(|p| installable(p) && p.is_installed()) {
-        ui::banner(ui, Tone::Success, &t.all_up_to_date, None);
+        ui::banner(ui, Tone::Success, &t.t("ui.all_up_to_date"), None);
     }
     if start {
         return true;
@@ -118,12 +118,12 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
 
     list_header(ui, state, t, installable);
     if state.programs.iter().any(|p| installable(p) && p.is_installed()) {
-        ui.label(Text::Overline.rich(&t.installed_title).color(ui::tokens::TEXT_MUTED));
+        ui.label(Text::Overline.rich(t.t("ui.installed_title")).color(ui::tokens::TEXT_MUTED));
         program_card(ui, &mut state.programs, t, |p| installable(p) && p.is_installed());
     }
     if state.programs.iter().any(|p| installable(p) && !p.is_installed()) {
-        ui.label(Text::Overline.rich(&t.others_title).color(ui::tokens::TEXT_MUTED));
-        ui.label(Text::Caption.rich(&t.others_hint).color(ui::tokens::TEXT_SECONDARY));
+        ui.label(Text::Overline.rich(t.t("ui.others_title")).color(ui::tokens::TEXT_MUTED));
+        ui.label(Text::Caption.rich(t.t("ui.others_hint")).color(ui::tokens::TEXT_SECONDARY));
         program_card(ui, &mut state.programs, t, |p| installable(p) && !p.is_installed());
     }
 
@@ -136,20 +136,20 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
     }
     let mut lang_idx = all_langs.iter().position(|l| *l == state.install_options.selected_language).unwrap_or(0);
     let labels: Vec<String> = all_langs.iter().map(|l| language_label(l)).collect();
-    ui.label(Text::Overline.rich(&t.options_title).color(ui::tokens::TEXT_MUTED));
+    ui.label(Text::Overline.rich(t.t("ui.options_title")).color(ui::tokens::TEXT_MUTED));
     ui::card(ui, |ui| {
-        ui::setting_row(ui, &t.language_label, None, |ui| {
+        ui::setting_row(ui, &t.t("ui.language_label"), None, |ui| {
             ui::select(ui, "install_language", &mut lang_idx, &labels);
         });
         ui::row_separator(ui);
         let opts = &mut state.install_options;
-        ui::setting_row(ui, &t.desktop_label, None, |ui| {
-            let v = if opts.desktop_shortcut { t.value_yes.clone() } else { t.value_no.clone() };
+        ui::setting_row(ui, &t.t("ui.desktop_label"), None, |ui| {
+            let v = if opts.desktop_shortcut { t.t("value.yes") } else { t.t("value.no") };
             ui::slider2(ui, &mut opts.desktop_shortcut, &v);
         });
         ui::row_separator(ui);
-        ui::setting_row(ui, &t.start_menu_label, None, |ui| {
-            let v = if opts.quicklaunch_shortcut { t.value_yes.clone() } else { t.value_no.clone() };
+        ui::setting_row(ui, &t.t("ui.start_menu_label"), None, |ui| {
+            let v = if opts.quicklaunch_shortcut { t.t("value.yes") } else { t.t("value.no") };
             ui::slider2(ui, &mut opts.quicklaunch_shortcut, &v);
         });
         // Programmes déjà installés : que faire de leurs raccourcis (même déplacés) ?
@@ -157,7 +157,7 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
         let modes = crate::state::ShortcutMode::ALL;
         let labels: Vec<String> = modes.iter().map(|m| shortcut_mode_label(t, *m)).collect();
         let mut idx = modes.iter().position(|m| *m == opts.shortcut_mode).unwrap_or(0);
-        ui::setting_row(ui, &t.shortcut_mode_label, Some(&t.shortcut_mode_help), |ui| {
+        ui::setting_row(ui, &t.t("shortcut.mode_label"), Some(&t.t("shortcut.mode_help")), |ui| {
             bounded_select(ui, "shortcut_mode", &mut idx, &labels);
         });
         opts.shortcut_mode = modes[idx];
@@ -168,9 +168,9 @@ fn show_install(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bo
     // Uniquement des mises à jour sélectionnées : le bouton le dit.
     let only_updates = state.programs.iter().filter(|p| p.selected && installable(p)).all(needs_update);
     let label = match (n, only_updates) {
-        (0, _) => t.no_program_selected.clone(),
-        (_, true) => t.update_n_programs.replace("{n}", &n.to_string()),
-        _ => t.install_n_programs.replace("{n}", &n.to_string()),
+        (0, _) => t.t("no.program_selected"),
+        (_, true) => t.t("ui.update_n_programs").replace("{n}", &n.to_string()),
+        _ => t.t("ui.install_n_programs").replace("{n}", &n.to_string()),
     };
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if ui::button_enabled(ui, n > 0, &label, ButtonKind::Primary).clicked() {
@@ -204,19 +204,19 @@ fn bounded_select(ui: &mut egui::Ui, id_salt: &str, selected: &mut usize, labels
         .on_hover_text(current);
 }
 
-fn shortcut_mode_label(t: &Translations, m: crate::state::ShortcutMode) -> String {
+fn shortcut_mode_label(t: &Lang, m: crate::state::ShortcutMode) -> String {
     use crate::state::ShortcutMode::*;
     match m {
-        UpdateExisting => t.shortcut_mode_update.clone(),
-        AddMissing => t.shortcut_mode_missing.clone(),
-        Recreate => t.shortcut_mode_recreate.clone(),
-        Leave => t.shortcut_mode_leave.clone(),
+        UpdateExisting => t.t("shortcut.mode_update"),
+        AddMissing => t.t("shortcut.mode_missing"),
+        Recreate => t.t("shortcut.mode_recreate"),
+        Leave => t.t("shortcut.mode_leave"),
     }
 }
 
-fn show_uninstall(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> bool {
+fn show_uninstall(ui: &mut egui::Ui, state: &mut AppState, t: &Lang) -> bool {
     if !state.programs.iter().any(installed) {
-        ui::banner(ui, Tone::Info, &t.no_programs_installed, None);
+        ui::banner(ui, Tone::Info, &t.t("no.programs_installed"), None);
         return false;
     }
     list_header(ui, state, t, installed);
@@ -226,12 +226,12 @@ fn show_uninstall(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> 
             let version = p.installed_version.clone().unwrap_or_default();
             let dirs = format!(
                 "{version}\n{} : {}\n{} : {}",
-                t.installed_folder,
+                t.t("ui.installed_folder"),
                 crate::install::paths::program_files_dir(&p.repo.name).display(),
-                t.data_folder,
+                t.t("data.folder"),
                 crate::install::paths::appdata_dir(&p.repo.name).display()
             );
-            let value = if p.selected { t.value_yes.clone() } else { t.value_no.clone() };
+            let value = if p.selected { t.t("value.yes") } else { t.t("value.no") };
             ui::setting_row(ui, &p.repo.name, Some(&dirs), |ui| {
                 ui::slider2(ui, &mut p.selected, &value);
             });
@@ -240,9 +240,9 @@ fn show_uninstall(ui: &mut egui::Ui, state: &mut AppState, t: &Translations) -> 
             }
         }
     });
-    ui::banner(ui, Tone::Warning, &t.uninstall_warning, None);
+    ui::banner(ui, Tone::Warning, &t.t("uninstall.warning"), None);
     let (n, _) = selected_count(&state.programs, installed);
-    let label = if n == 0 { t.no_program_selected.clone() } else { t.uninstall_n_programs.replace("{n}", &n.to_string()) };
+    let label = if n == 0 { t.t("no.program_selected") } else { t.t("uninstall.n_programs").replace("{n}", &n.to_string()) };
     let mut start = false;
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         // Action destructive : couleurs danger (charte, Button « Destructif »).

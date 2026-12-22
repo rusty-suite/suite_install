@@ -6,52 +6,6 @@ app_title = "Rusty Suite - Installeur"
 select_lang_subtitle = "Sélectionnez la langue d'installation"
 other_languages = "Autres langues disponibles"
 continue_btn = "Continuer"
-eula_title = "Licence et conditions d'utilisation"
-eula_text = '''
-LICENCE ET CONDITIONS D'UTILISATION - RUSTY SUITE
-===================================================
-
-1. LICENCE
-   Les programmes de la Rusty Suite et cet installeur sont des logiciels libres,
-   © rusty-suite, distribués sous la Licence publique générale GNU, version 3 ou
-   (à votre choix) toute version ultérieure (GPL-3.0-or-later).
-   Vous pouvez les utiliser, les étudier, les partager et les modifier selon les
-   termes de cette licence : https://www.gnu.org/licenses/gpl-3.0.html
-
-2. UTILISATION RESPONSABLE
-   Vous restez responsable d'utiliser les programmes conformément à la loi
-   applicable. Ce rappel ne restreint pas les droits accordés par la GPL.
-
-3. ABSENCE DE GARANTIE
-   Comme le prévoit la GPL, les programmes sont fournis « tels quels », sans
-   aucune garantie. Dans les limites permises par la loi, les auteurs déclinent
-   toute responsabilité pour les dommages directs ou indirects liés à leur usage.
-
-4. LICENCES TIERCES
-   Chaque programme inclut des bibliothèques publiées sous leurs propres licences
-   open source (MIT, Apache-2.0, ...), indiquées dans le dépôt GitHub correspondant.
-
-5. PROTECTION DES DONNÉES (RGPD / LPD)
-   - Aucune donnée personnelle n'est collectée, transmise ou stockée par cet
-     installeur ni par les programmes de la Rusty Suite.
-   - Aucun suivi, télémétrie ou analyse n'est mis en place.
-   - Les seuls accès réseau effectués sont : le téléchargement des binaires
-     depuis GitHub, la vérification des certificats et le téléchargement des
-     fichiers de langue.
-
-6. OPTION DE LANGUE
-   L'installeur propose un choix de langue lors de l'installation.
-   Les langues disponibles dépendent des fichiers de traduction présents
-   dans le dépôt GitHub de chaque programme.
-   La langue choisie est appliquée à tous les programmes installés.
-
-7. MISES À JOUR
-   Cet installeur peut proposer des mises à jour des programmes installés.
-   Les mises à jour sont distribuées sous la même licence.
-
-En cliquant sur « Accepter et continuer », vous confirmez avoir lu ces conditions.
-'''
-eula_accept_label = "J'ai lu et j'accepte ces conditions"
 accept_btn = "Accepter et continuer"
 cancel_btn = "Annuler"
 tab_install = "Installer"
@@ -62,20 +16,7 @@ n_selected = "{n}/{total} sélectionné(s)"
 language_label = "Langue"
 desktop_label = "Bureau"
 start_menu_label = "Démarrer"
-shortcut_mode_label = "Raccourcis lors d'une mise à jour"
-shortcut_mode_help = "Pour les programmes déjà installés. Les raccourcis sont reconnus au programme qu'ils ouvrent, même déplacés ou renommés (dossier du bureau, barre des tâches, menu Démarrer). Bureau et Démarrer s'appliquent aux nouvelles installations, sans doublon."
-shortcut_mode_update = "Mettre à jour ceux qui existent, là où ils sont"
-shortcut_mode_missing = "Ajouter seulement ceux qui manquent"
-shortcut_mode_recreate = "Recréer sur le bureau / dans Démarrer"
-shortcut_mode_leave = "Ne pas toucher aux raccourcis"
-log_shortcuts_found = "{n} raccourci(s) existant(s) trouvé(s)"
-log_shortcuts_left = "Raccourcis laissés tels quels"
-no_program_selected = "Aucun programme sélectionné"
 install_n_programs = "Installer {n} programme(s)"
-no_programs_installed = "Aucun programme Rusty Suite n'est installé."
-no_programs_available = "Aucun programme n'a actuellement de release disponible au téléchargement."
-uninstall_warning = "La désinstallation supprime les fichiers du programme et les raccourcis. Vos données sont conservées, sauf si vous choisissez de les supprimer."
-uninstall_n_programs = "Désinstaller {n} programme(s)"
 badge_update = "MÀJ"
 badge_up_to_date = "à jour"
 updates_available = "{n} programme(s) à mettre à jour"
@@ -86,121 +27,156 @@ others_title = "Autres programmes disponibles"
 others_hint = "Activez ceux que vous voulez installer."
 update_n_programs = "Mettre à jour {n} programme(s)"
 install_done = "Installation terminée"
-uninstall_done = "Désinstallation terminée"
 installing = "Installation en cours…"
 uninstalling = "Désinstallation en cours…"
 finished_with_errors = "Terminé avec des erreurs"
 result_counts = "{ok} réussi(s), {errors} en échec. Le journal indique la cause."
 n_steps_done = "{n}/{total} étapes terminées"
 close_btn = "Fermer"
-status_error = "Erreur : {msg}"
-running_title = "Programmes ouverts"
-running_text = "Ces programmes sont ouverts et vont être mis à jour :"
-running_help = "« Fermer et mettre à jour » les ferme proprement (le travail en cours est enregistré par le programme), de force s'ils ne répondent pas. « Ignorer » installe quand même : la nouvelle version s'appliquera au prochain démarrage du programme."
-running_close = "Fermer et mettre à jour"
-running_ignore = "Ignorer"
 copy_btn = "Copier"
 copied = "Copié"
 loading = "Chargement de la liste des programmes…"
 loading_error = "Erreur : {error}"
-log_starting_install = "Démarrage de l'installation depuis la branche {branch}"
-log_creating_install_dir = "Création du dossier d'installation: {path}"
-log_creating_data_dir = "Création du dossier de données: {path}"
-log_checking_cert = "Vérification du certificat: {url}"
-log_installing_cert = "Installation du certificat public"
-log_searching_asset = "Recherche et téléchargement de l'asset Windows"
-log_copying_lang = "Copie de la langue sélectionnée: {lang}"
-log_creating_desktop = "Création du raccourci Bureau"
-log_creating_start = "Création du raccourci Menu Démarrer"
-log_writing_record = "Écriture du fichier install.json"
-log_install_done = "Installation terminée"
-log_no_release = "aucune release disponible"
-log_no_windows_asset = "pas d'asset Windows trouvé dans la release"
-status_certificate = "Certificat {name}"
-status_shortcuts = "Raccourcis {name}"
-status_uninstalling = "Désinstallation {name}"
-err_certificate = "Certificat : {error}"
-err_connection = "{name} : échec de connexion ({url}) : {error}"
-err_http = "{name} : HTTP {status} pour {url}"
-err_read = "{name} : erreur de lecture ({url}) : {error}"
-err_size = "{name} : taille incorrecte (attendu {expected} o, reçu {actual} o)"
-err_sha256 = '''
-{name} : SHA-256 invalide
-  attendu : {expected}
-  calculé : {actual}'''
-err_loading_thread = "erreur interne : la tâche de chargement s'est arrêtée"
-log_asset_info = "Asset: {asset} ({size})"
-log_size_verified = "Taille vérifiée: {size}"
-log_sha256_checking = "Vérification SHA-256…"
-log_sha256_ok = "SHA-256 validé"
-log_no_sha256 = "Aucun fichier .sha256 fourni, vérification de taille uniquement"
-log_extracting_zip = "Extraction de l'archive ZIP"
-log_copying_to = "Copie vers {path}"
-log_user_install = "Pas de droits administrateur : installation dans votre dossier utilisateur ({path})"
-log_starting_uninstall = "Démarrage de la désinstallation de {name}"
-log_removing = "Suppression de {path}"
-log_dir_already_removed = "Dossier install absent (déjà supprimé): {path}"
-log_removing_shortcuts = "Suppression des raccourcis"
-log_uninstall_done = "Désinstallation terminée"
-log_cannot_remove = "Impossible de supprimer {path}: {error}"
-log_retry_attempt = "Tentative {n}/{max}: {error}"
-log_retry_wait = "Attente {n}s avant nouvel essai…"
-log_already_installed = "Déjà installé (version {version}), ignoré"
-precheck_title = "Vérification préalable"
-precheck_checking_conn = "Vérification de la connectivité GitHub…"
-precheck_conn_ok = "GitHub accessible ({ms} ms)"
-precheck_conn_failed = "GitHub inaccessible : {error}"
-precheck_total_size = "Total à télécharger : {size}"
-precheck_speed_test = "Mesure de la vitesse de connexion…"
-precheck_speed = "Vitesse : {speed}"
-precheck_eta = "Durée estimée : {eta}"
-precheck_done = "Vérification terminée"
 app_description = "Installer et mettre à jour les programmes Rusty Suite"
 programs_title = "Programmes"
 options_title = "Options"
 mode_label = "Action"
-value_yes = "Oui"
-value_no = "Non"
-value_accepted = "Accepté"
-value_not_accepted = "Non accepté"
 installed_folder = "Dossier du programme"
-data_folder = "Dossier des données"
 check_updates = "Vérifier les mises à jour au démarrage"
-err_rate_limit = "GitHub limite temporairement les requêtes. Réessayer dans quelques minutes."
 warn_rate_limit_title = "Limite de requêtes GitHub atteinte"
 warn_rate_limit_partial = "GitHub limite temporairement les requêtes. Certains programmes n'ont pas pu être vérifiés et ne sont pas listés. Réessayer dans quelques minutes ; les programmes listés peuvent être installés dès maintenant."
-data_dialog_title = "Données trouvées"
-data_dialog_intro = "Ces programmes ont des données qui leur sont propres. Choisissez ce qu'il en advient."
-data_dialog_intro_many = "Ces programmes ont des données importantes. Choisissez pour chacun ce qu'il en advient."
-data_apply_all = "Appliquer à toutes :"
-data_continue_btn = "Continuer"
-data_choice_keep = "Conserver"
-data_choice_delete = "Supprimer"
-data_keep_all_btn = "Tout conserver"
-data_delete_all_btn = "Tout supprimer"
-data_important_size = "Importantes : {size}"
-data_kind_ssh_vault = "Coffre chiffré de connexions SSH"
-data_kind_ssh_profiles = "Profils de connexion SSH"
-data_kind_saved_passwords = "Mots de passe enregistrés"
-data_kind_ssh_host_keys = "Clés d'hôtes approuvées (known_hosts)"
-data_kind_signing_vaults = "Coffres de certificats et clés de signature"
-data_kind_audit_log = "Journal d'audit des signatures"
-data_kind_share_config = "Configuration, comptes et partages"
-data_kind_share_trash = "Corbeille de partage (fichiers supprimés)"
-data_kind_net_profiles = "Profils réseau"
-data_kind_qr_library = "Bibliothèque de codes QR"
-data_kind_signature_projects = "Projets de signatures e-mail"
-data_kind_qr_styles = "Styles de QR enregistrés"
-data_kind_hash_profiles = "Profils de vérification"
-data_kind_settings = "Réglages"
-data_kind_history = "Historique"
-data_kind_other = "Autres données"
-data_disposable_note = "Les journaux, caches et sauvegardes de mise à jour sont supprimés avec le programme."
-log_data_disposable = "Donnée temporaire supprimée : {path}"
-data_trash_hint = "Les données supprimées vont à la corbeille si possible ; sinon elles sont supprimées définitivement."
-data_delete_btn = "Tout supprimer"
-data_keep_btn = "Conserver les données importantes"
-data_cancel_btn = "Annuler"
-log_data_kept = "Données conservées : {path}"
-log_data_trashed = "Données placées dans la corbeille : {path}"
-log_data_deleted = "Données supprimées définitivement : {path}"
+
+[eula]
+title = "Licence et conditions d'utilisation"
+text = "LICENCE ET CONDITIONS D'UTILISATION - RUSTY SUITE\n===================================================\n\n1. LICENCE\n   Les programmes de la Rusty Suite et cet installeur sont des logiciels libres,\n   © rusty-suite, distribués sous la Licence publique générale GNU, version 3 ou\n   (à votre choix) toute version ultérieure (GPL-3.0-or-later).\n   Vous pouvez les utiliser, les étudier, les partager et les modifier selon les\n   termes de cette licence : https://www.gnu.org/licenses/gpl-3.0.html\n\n2. UTILISATION RESPONSABLE\n   Vous restez responsable d'utiliser les programmes conformément à la loi\n   applicable. Ce rappel ne restreint pas les droits accordés par la GPL.\n\n3. ABSENCE DE GARANTIE\n   Comme le prévoit la GPL, les programmes sont fournis « tels quels », sans\n   aucune garantie. Dans les limites permises par la loi, les auteurs déclinent\n   toute responsabilité pour les dommages directs ou indirects liés à leur usage.\n\n4. LICENCES TIERCES\n   Chaque programme inclut des bibliothèques publiées sous leurs propres licences\n   open source (MIT, Apache-2.0, ...), indiquées dans le dépôt GitHub correspondant.\n\n5. PROTECTION DES DONNÉES (RGPD / LPD)\n   - Aucune donnée personnelle n'est collectée, transmise ou stockée par cet\n     installeur ni par les programmes de la Rusty Suite.\n   - Aucun suivi, télémétrie ou analyse n'est mis en place.\n   - Les seuls accès réseau effectués sont : le téléchargement des binaires\n     depuis GitHub, la vérification des certificats et le téléchargement des\n     fichiers de langue.\n\n6. OPTION DE LANGUE\n   L'installeur propose un choix de langue lors de l'installation.\n   Les langues disponibles dépendent des fichiers de traduction présents\n   dans le dépôt GitHub de chaque programme.\n   La langue choisie est appliquée à tous les programmes installés.\n\n7. MISES À JOUR\n   Cet installeur peut proposer des mises à jour des programmes installés.\n   Les mises à jour sont distribuées sous la même licence.\n\nEn cliquant sur « Accepter et continuer », vous confirmez avoir lu ces conditions.\n"
+accept_label = "J'ai lu et j'accepte ces conditions"
+
+[shortcut]
+mode_label = "Raccourcis lors d'une mise à jour"
+mode_help = "Pour les programmes déjà installés. Les raccourcis sont reconnus au programme qu'ils ouvrent, même déplacés ou renommés (dossier du bureau, barre des tâches, menu Démarrer). Bureau et Démarrer s'appliquent aux nouvelles installations, sans doublon."
+mode_update = "Mettre à jour ceux qui existent, là où ils sont"
+mode_missing = "Ajouter seulement ceux qui manquent"
+mode_recreate = "Recréer sur le bureau / dans Démarrer"
+mode_leave = "Ne pas toucher aux raccourcis"
+
+[log]
+shortcuts_found = "{n} raccourci(s) existant(s) trouvé(s)"
+shortcuts_left = "Raccourcis laissés tels quels"
+starting_install = "Démarrage de l'installation depuis la branche {branch}"
+creating_install_dir = "Création du dossier d'installation: {path}"
+creating_data_dir = "Création du dossier de données: {path}"
+checking_cert = "Vérification du certificat: {url}"
+installing_cert = "Installation du certificat public"
+searching_asset = "Recherche et téléchargement de l'asset Windows"
+copying_lang = "Copie de la langue sélectionnée: {lang}"
+creating_desktop = "Création du raccourci Bureau"
+creating_start = "Création du raccourci Menu Démarrer"
+writing_record = "Écriture du fichier install.json"
+install_done = "Installation terminée"
+no_release = "aucune release disponible"
+no_windows_asset = "pas d'asset Windows trouvé dans la release"
+asset_info = "Asset: {asset} ({size})"
+size_verified = "Taille vérifiée: {size}"
+sha256_checking = "Vérification SHA-256…"
+sha256_ok = "SHA-256 validé"
+no_sha256 = "Aucun fichier .sha256 fourni, vérification de taille uniquement"
+extracting_zip = "Extraction de l'archive ZIP"
+copying_to = "Copie vers {path}"
+user_install = "Pas de droits administrateur : installation dans votre dossier utilisateur ({path})"
+starting_uninstall = "Démarrage de la désinstallation de {name}"
+removing = "Suppression de {path}"
+dir_already_removed = "Dossier install absent (déjà supprimé): {path}"
+removing_shortcuts = "Suppression des raccourcis"
+uninstall_done = "Désinstallation terminée"
+cannot_remove = "Impossible de supprimer {path}: {error}"
+retry_attempt = "Tentative {n}/{max}: {error}"
+retry_wait = "Attente {n}s avant nouvel essai…"
+already_installed = "Déjà installé (version {version}), ignoré"
+data_disposable = "Donnée temporaire supprimée : {path}"
+data_kept = "Données conservées : {path}"
+data_trashed = "Données placées dans la corbeille : {path}"
+data_deleted = "Données supprimées définitivement : {path}"
+
+[no]
+program_selected = "Aucun programme sélectionné"
+programs_installed = "Aucun programme Rusty Suite n'est installé."
+programs_available = "Aucun programme n'a actuellement de release disponible au téléchargement."
+
+[uninstall]
+warning = "La désinstallation supprime les fichiers du programme et les raccourcis. Vos données sont conservées, sauf si vous choisissez de les supprimer."
+n_programs = "Désinstaller {n} programme(s)"
+done = "Désinstallation terminée"
+
+[status]
+error = "Erreur : {msg}"
+certificate = "Certificat {name}"
+shortcuts = "Raccourcis {name}"
+uninstalling = "Désinstallation {name}"
+
+[running]
+title = "Programmes ouverts"
+text = "Ces programmes sont ouverts et vont être mis à jour :"
+help = "« Fermer et mettre à jour » les ferme proprement (le travail en cours est enregistré par le programme), de force s'ils ne répondent pas. « Ignorer » installe quand même : la nouvelle version s'appliquera au prochain démarrage du programme."
+close = "Fermer et mettre à jour"
+ignore = "Ignorer"
+
+[err]
+certificate = "Certificat : {error}"
+connection = "{name} : échec de connexion ({url}) : {error}"
+http = "{name} : HTTP {status} pour {url}"
+read = "{name} : erreur de lecture ({url}) : {error}"
+size = "{name} : taille incorrecte (attendu {expected} o, reçu {actual} o)"
+sha256 = "{name} : SHA-256 invalide\n  attendu : {expected}\n  calculé : {actual}"
+loading_thread = "erreur interne : la tâche de chargement s'est arrêtée"
+rate_limit = "GitHub limite temporairement les requêtes. Réessayer dans quelques minutes."
+
+[precheck]
+title = "Vérification préalable"
+checking_conn = "Vérification de la connectivité GitHub…"
+conn_ok = "GitHub accessible ({ms} ms)"
+conn_failed = "GitHub inaccessible : {error}"
+total_size = "Total à télécharger : {size}"
+speed_test = "Mesure de la vitesse de connexion…"
+speed = "Vitesse : {speed}"
+eta = "Durée estimée : {eta}"
+done = "Vérification terminée"
+
+[value]
+yes = "Oui"
+no = "Non"
+accepted = "Accepté"
+not_accepted = "Non accepté"
+
+[data]
+folder = "Dossier des données"
+dialog_title = "Données trouvées"
+dialog_intro = "Ces programmes ont des données qui leur sont propres. Choisissez ce qu'il en advient."
+dialog_intro_many = "Ces programmes ont des données importantes. Choisissez pour chacun ce qu'il en advient."
+apply_all = "Appliquer à toutes :"
+continue_btn = "Continuer"
+choice_keep = "Conserver"
+choice_delete = "Supprimer"
+keep_all_btn = "Tout conserver"
+delete_all_btn = "Tout supprimer"
+important_size = "Importantes : {size}"
+kind_ssh_vault = "Coffre chiffré de connexions SSH"
+kind_ssh_profiles = "Profils de connexion SSH"
+kind_saved_passwords = "Mots de passe enregistrés"
+kind_ssh_host_keys = "Clés d'hôtes approuvées (known_hosts)"
+kind_signing_vaults = "Coffres de certificats et clés de signature"
+kind_audit_log = "Journal d'audit des signatures"
+kind_share_config = "Configuration, comptes et partages"
+kind_share_trash = "Corbeille de partage (fichiers supprimés)"
+kind_net_profiles = "Profils réseau"
+kind_qr_library = "Bibliothèque de codes QR"
+kind_signature_projects = "Projets de signatures e-mail"
+kind_qr_styles = "Styles de QR enregistrés"
+kind_hash_profiles = "Profils de vérification"
+kind_settings = "Réglages"
+kind_history = "Historique"
+kind_other = "Autres données"
+disposable_note = "Les journaux, caches et sauvegardes de mise à jour sont supprimés avec le programme."
+trash_hint = "Les données supprimées vont à la corbeille si possible ; sinon elles sont supprimées définitivement."
+delete_btn = "Tout supprimer"
+keep_btn = "Conserver les données importantes"
+cancel_btn = "Annuler"

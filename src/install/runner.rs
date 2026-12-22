@@ -154,7 +154,7 @@ fn install_single(
     lang_folder: String,
     log: Log,
     options: InstallOptions,
-    t: &'static crate::i18n::Translations,
+    t: &'static rusty_core::Lang,
     ctx: Context,
 ) {
     macro_rules! fail {
@@ -169,7 +169,7 @@ fn install_single(
     // ── Start ─────────────────────────────────────────────────────────────────
     // Mise à jour d'un programme déjà installé : les raccourcis suivent `shortcut_mode`.
     let was_installed = paths::read_install_record(&name).is_some();
-    action(&log, &name, t.log_starting_install.replace("{branch}", &branch));
+    action(&log, &name, t.t("log.starting_install").replace("{branch}", &branch));
     set_status(&log, &name, InstallStatus::Downloading(name.clone()));
     ctx.request_repaint();
 
@@ -183,30 +183,30 @@ fn install_single(
         install_dir.display(), appdata_dir.display(), tmp_dir.display()
     ));
 
-    action(&log, &name, t.log_creating_install_dir.replace("{path}", &install_dir.display().to_string()));
+    action(&log, &name, t.t("log.creating_install_dir").replace("{path}", &install_dir.display().to_string()));
     if let Err(e) = std::fs::create_dir_all(&install_dir) {
         fail!(format!("mkdir install: {e}"));
     }
 
-    action(&log, &name, t.log_creating_data_dir.replace("{path}", &appdata_dir.display().to_string()));
+    action(&log, &name, t.t("log.creating_data_dir").replace("{path}", &appdata_dir.display().to_string()));
     if let Err(e) = std::fs::create_dir_all(&appdata_dir) {
         fail!(format!("mkdir appdata: {e}"));
     }
 
     // ── 2. Certificate ────────────────────────────────────────────────────────
     let cert_url = github::certificate_url(&name, &branch);
-    action(&log, &name, t.log_checking_cert.replace("{url}", &cert_url));
+    action(&log, &name, t.t("log.checking_cert").replace("{url}", &cert_url));
     if certificates::cert_exists(&cert_url) {
-        set_status(&log, &name, InstallStatus::Installing(t.status_certificate.replace("{name}", &name)));
+        set_status(&log, &name, InstallStatus::Installing(t.t("status.certificate").replace("{name}", &name)));
         ctx.request_repaint();
-        action(&log, &name, t.log_installing_cert.clone());
+        action(&log, &name, t.t("log.installing_cert"));
         if let Err(e) = certificates::install_certificate(&cert_url, &name, &tmp_dir) {
-            fail!(t.err_certificate.replace("{error}", &e.to_string()));
+            fail!(t.t("err.certificate").replace("{error}", &e.to_string()));
         }
     }
 
     // ── 3. Binary download (with retry) ──────────────────────────────────────
-    action(&log, &name, t.log_searching_asset.clone());
+    action(&log, &name, t.t("log.searching_asset"));
     const MAX_RETRIES: u32 = 3;
     let exe_path = {
         let mut last_err = String::new();
@@ -214,13 +214,13 @@ fn install_single(
         for attempt in 0..=MAX_RETRIES {
             if attempt > 0 {
                 let wait = 1u64 << (attempt - 1);
-                let retry_msg = t.log_retry_attempt
+                let retry_msg = t.t("log.retry_attempt")
                     .replace("{n}", &attempt.to_string())
                     .replace("{max}", &MAX_RETRIES.to_string())
                     .replace("{error}", &last_err);
                 action(&log, &name, &retry_msg);
                 crate::logger::write("runner", "WARN", &format!("{name}: {retry_msg}"));
-                action(&log, &name, t.log_retry_wait.replace("{n}", &wait.to_string()));
+                action(&log, &name, t.t("log.retry_wait").replace("{n}", &wait.to_string()));
                 std::thread::sleep(std::time::Duration::from_secs(wait));
             }
             match download_binary(&name, release.as_ref(), &install_dir, &log, t) {
@@ -236,7 +236,7 @@ fn install_single(
     ctx.request_repaint();
 
     // ── 4. Language file ──────────────────────────────────────────────────────
-    action(&log, &name, t.log_copying_lang.replace("{lang}", &language));
+    action(&log, &name, t.t("log.copying_lang").replace("{lang}", &language));
     if let Err(e) = copy_lang_file(&name, &branch, &language, &lang_folder, &appdata_dir) {
         crate::logger::write("runner", "WARN",
             &format!("{name}: copie langue '{language}' impossible: {e}"));
@@ -249,7 +249,7 @@ fn install_single(
     }
 
     // ── 5. Shortcuts ──────────────────────────────────────────────────────────
-    set_status(&log, &name, InstallStatus::Installing(t.status_shortcuts.replace("{name}", &name)));
+    set_status(&log, &name, InstallStatus::Installing(t.t("status.shortcuts").replace("{name}", &name)));
     ctx.request_repaint();
     // Chemins des raccourcis écrits ici : ils portent déjà l'icône explicite, mais le shell
     // doit être prévenu (cache d'icônes) ; les autres raccourcis de l'installeur sont corrigés.
@@ -263,17 +263,17 @@ fn install_single(
     let plan = shortcut_plan(was_installed, options.shortcut_mode, (options.desktop_shortcut, options.quicklaunch_shortcut), existing);
     let found: Vec<shortcuts::Found> = mine.iter().map(|(f, _)| f.clone()).collect();
     if !found.is_empty() {
-        action(&log, &name, t.log_shortcuts_found.replace("{n}", &found.len().to_string()));
+        action(&log, &name, t.t("log.shortcuts_found").replace("{n}", &found.len().to_string()));
     }
     if plan.desktop {
-        action(&log, &name, t.log_creating_desktop.clone());
+        action(&log, &name, t.t("log.creating_desktop"));
         match shortcuts::create_desktop_shortcut(&name, &exe_path) {
             Ok(lnk) => created.extend(lnk),
             Err(e) => crate::logger::write("runner", "WARN", &format!("{name}: raccourci bureau: {e}")),
         }
     }
     if plan.start_menu {
-        action(&log, &name, t.log_creating_start.clone());
+        action(&log, &name, t.t("log.creating_start"));
         match shortcuts::create_start_menu_shortcut(&name, &exe_path) {
             Ok(lnk) => created.extend(lnk),
             Err(e) => crate::logger::write("runner", "WARN", &format!("{name}: raccourci démarrer: {e}")),
@@ -284,11 +284,11 @@ fn install_single(
         // anciens raccourcis sont refaits vers le nouvel exécutable.
         shortcuts::refresh_after_install(&name, &exe_path, &created, &scanned);
     } else {
-        action(&log, &name, t.log_shortcuts_left.clone());
+        action(&log, &name, t.t("log.shortcuts_left"));
     }
 
     // ── 6. Install record ─────────────────────────────────────────────────────
-    action(&log, &name, t.log_writing_record.clone());
+    action(&log, &name, t.t("log.writing_record"));
     let version = release.as_ref()
         .map(|r| r.tag_name.clone())
         .unwrap_or_else(|| "unknown".to_string());
@@ -305,7 +305,7 @@ fn install_single(
     let _ = std::fs::remove_dir_all(&tmp_dir);
 
     set_status(&log, &name, InstallStatus::Done(name.clone()));
-    action(&log, &name, t.log_install_done.clone());
+    action(&log, &name, t.t("log.install_done"));
     ctx.request_repaint();
 }
 
@@ -315,11 +315,11 @@ fn uninstall_single(
     name: String,
     data_choice: DataChoice,
     log: Log,
-    t: &'static crate::i18n::Translations,
+    t: &'static rusty_core::Lang,
     ctx: Context,
 ) {
-    action(&log, &name, t.log_starting_uninstall.replace("{name}", &name));
-    set_status(&log, &name, InstallStatus::Installing(t.status_uninstalling.replace("{name}", &name)));
+    action(&log, &name, t.t("log.starting_uninstall").replace("{name}", &name));
+    set_status(&log, &name, InstallStatus::Installing(t.t("status.uninstalling").replace("{name}", &name)));
     ctx.request_repaint();
 
     let install_dir = paths::program_files_dir(&name);
@@ -337,25 +337,25 @@ fn uninstall_single(
             match userdata::purge_disposable(&root, item) {
                 Ok(removed) => {
                     for p in removed {
-                        action(&log, &name, t.log_data_disposable.replace("{path}", &p.display().to_string()));
+                        action(&log, &name, t.t("log.data_disposable").replace("{path}", &p.display().to_string()));
                     }
                 }
                 Err(e) => {
-                    let msg = t.log_cannot_remove.replace("{path}", &shown).replace("{error}", &e.to_string());
+                    let msg = t.t("log.cannot_remove").replace("{path}", &shown).replace("{error}", &e.to_string());
                     crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
                     action(&log, &name, msg);
                 }
             }
             if item.path.exists() {
-                action(&log, &name, t.log_data_kept.replace("{path}", &shown));
+                action(&log, &name, t.t("log.data_kept").replace("{path}", &shown));
             }
             continue;
         }
         match userdata::remove_item(&root, item) {
-            Ok(userdata::Removed::Trash) => action(&log, &name, t.log_data_trashed.replace("{path}", &shown)),
-            Ok(userdata::Removed::Permanent) => action(&log, &name, t.log_data_deleted.replace("{path}", &shown)),
+            Ok(userdata::Removed::Trash) => action(&log, &name, t.t("log.data_trashed").replace("{path}", &shown)),
+            Ok(userdata::Removed::Permanent) => action(&log, &name, t.t("log.data_deleted").replace("{path}", &shown)),
             Err(e) => {
-                let msg = t.log_cannot_remove.replace("{path}", &shown).replace("{error}", &e.to_string());
+                let msg = t.t("log.cannot_remove").replace("{path}", &shown).replace("{error}", &e.to_string());
                 crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
                 action(&log, &name, msg);
             }
@@ -368,22 +368,22 @@ fn uninstall_single(
     #[cfg(not(windows))]
     if paths::read_install_record(&name).is_some_and(|r| r.exe_path.starts_with("/usr/")) {
         let package = deb_package(&name);
-        action(&log, &name, t.log_removing.replace("{path}", &package));
+        action(&log, &name, t.t("log.removing").replace("{path}", &package));
         match std::process::Command::new("pkexec").args(["apt-get", "remove", "-y", &package]).status() {
             Ok(s) if s.success() => crate::logger::write("runner", "INFO", &format!("{name}: paquet {package} retiré")),
             Ok(s) => {
-                let msg = t.log_cannot_remove.replace("{path}", &package).replace("{error}", &format!("apt-get : code {}", s.code().unwrap_or(-1)));
+                let msg = t.t("log.cannot_remove").replace("{path}", &package).replace("{error}", &format!("apt-get : code {}", s.code().unwrap_or(-1)));
                 crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
                 action(&log, &name, msg);
             }
             Err(e) => {
-                let msg = t.log_cannot_remove.replace("{path}", &package).replace("{error}", &e.to_string());
+                let msg = t.t("log.cannot_remove").replace("{path}", &package).replace("{error}", &e.to_string());
                 action(&log, &name, msg);
             }
         }
     }
 
-    action(&log, &name, t.log_removing.replace("{path}", &install_dir.display().to_string()));
+    action(&log, &name, t.t("log.removing").replace("{path}", &install_dir.display().to_string()));
     if install_dir.exists() {
         let kept: Vec<_> = if data_choice == DataChoice::Keep {
             data.items.iter().map(|i| i.path.clone()).filter(|p| p.parent() == Some(install_dir.as_path()) && p.exists()).collect()
@@ -394,7 +394,7 @@ fn uninstall_single(
         match result {
             Ok(_) => crate::logger::write("runner", "INFO", &format!("{name}: dossier install supprimé")),
             Err(e) => {
-                let msg = t.log_cannot_remove
+                let msg = t.t("log.cannot_remove")
                     .replace("{path}", &install_dir.display().to_string())
                     .replace("{error}", &e.to_string());
                 crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
@@ -402,12 +402,12 @@ fn uninstall_single(
             }
         }
     } else {
-        action(&log, &name, t.log_dir_already_removed.replace("{path}", &install_dir.display().to_string()));
+        action(&log, &name, t.t("log.dir_already_removed").replace("{path}", &install_dir.display().to_string()));
     }
     ctx.request_repaint();
 
     // Shortcuts
-    action(&log, &name, t.log_removing_shortcuts.clone());
+    action(&log, &name, t.t("log.removing_shortcuts"));
     // Raccourcis déplacés ou renommés aussi (retrouvés par leur cible).
     if let Some(record) = paths::read_install_record(&name) {
         shortcuts::remove_for_exe(&name, std::path::Path::new(&record.exe_path));
@@ -421,16 +421,16 @@ fn uninstall_single(
     remove_shortcut_start_menu(&name);
 
     // Tmp
-    action(&log, &name, t.log_removing.replace("{path}", &tmp_dir.display().to_string()));
+    action(&log, &name, t.t("log.removing").replace("{path}", &tmp_dir.display().to_string()));
     if tmp_dir.exists() { let _ = std::fs::remove_dir_all(&tmp_dir); }
 
     // AppData : l'enregistrement d'installation et les langues copiées sont à l'installeur ;
     // le reste (données) n'est supprimé que sur demande.
-    action(&log, &name, t.log_removing.replace("{path}", &appdata_dir.display().to_string()));
+    action(&log, &name, t.t("log.removing").replace("{path}", &appdata_dir.display().to_string()));
     if appdata_dir.exists() {
         if data_choice == DataChoice::Delete {
             if let Err(e) = std::fs::remove_dir_all(&appdata_dir) {
-                let msg = t.log_cannot_remove
+                let msg = t.t("log.cannot_remove")
                     .replace("{path}", &appdata_dir.display().to_string())
                     .replace("{error}", &e.to_string());
                 crate::logger::write("runner", "ERROR", &format!("{name}: {msg}"));
@@ -442,14 +442,14 @@ fn uninstall_single(
     }
 
     set_status(&log, &name, InstallStatus::Done(name.clone()));
-    action(&log, &name, t.log_uninstall_done.clone());
+    action(&log, &name, t.t("log.uninstall_done"));
     ctx.request_repaint();
 }
 
 // ── Pre-check phase ───────────────────────────────────────────────────────────
 
-fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Translations, ctx: &Context) {
-    let key: &str = &t.precheck_title;
+fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &rusty_core::Lang, ctx: &Context) {
+    let key: &str = &t.t("precheck.title");
 
     {
         let mut l = log.lock().unwrap();
@@ -463,15 +463,15 @@ fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Transla
     }
 
     // 1. Connectivity
-    action(log, key, t.precheck_checking_conn.clone());
+    action(log, key, t.t("precheck.checking_conn"));
     let conn_ms = match crate::github::check_connectivity() {
         Ok(ms) => {
-            action(log, key, t.precheck_conn_ok.replace("{ms}", &ms.to_string()));
+            action(log, key, t.t("precheck.conn_ok").replace("{ms}", &ms.to_string()));
             crate::logger::write("runner", "INFO", &format!("GitHub joignable en {ms}ms"));
             Some(ms)
         }
         Err(e) => {
-            action(log, key, t.precheck_conn_failed.replace("{error}", &e));
+            action(log, key, t.t("precheck.conn_failed").replace("{error}", &e));
             crate::logger::write("runner", "WARN", &format!("GitHub inaccessible: {e}"));
             None
         }
@@ -493,22 +493,22 @@ fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Transla
     }
 
     if total_bytes > 0 {
-        let msg = t.precheck_total_size.replace("{size}", &human_size(total_bytes));
+        let msg = t.t("precheck.total_size").replace("{size}", &human_size(total_bytes));
         action(log, key, &msg);
         crate::logger::write("runner", "INFO", &msg);
     }
 
     // 3. Speed test + ETA
     if conn_ms.is_some() {
-        action(log, key, t.precheck_speed_test.clone());
+        action(log, key, t.t("precheck.speed_test"));
         if let Ok(bps) = estimate_speed_bps() {
             if bps > 0 {
-                let msg = t.precheck_speed.replace("{speed}", &human_speed(bps));
+                let msg = t.t("precheck.speed").replace("{speed}", &human_speed(bps));
                 action(log, key, &msg);
                 crate::logger::write("runner", "INFO", &msg);
 
                 if total_bytes > 0 {
-                    let eta_msg = t.precheck_eta.replace("{eta}", &format_eta(total_bytes / bps.max(1)));
+                    let eta_msg = t.t("precheck.eta").replace("{eta}", &format_eta(total_bytes / bps.max(1)));
                     action(log, key, &eta_msg);
                     crate::logger::write("runner", "INFO", &eta_msg);
                 }
@@ -516,7 +516,7 @@ fn run_precheck(programs: &[ProgramInstall], log: &Log, t: &crate::i18n::Transla
         }
     }
 
-    set_status(log, key, crate::state::InstallStatus::Done(t.precheck_done.to_string()));
+    set_status(log, key, crate::state::InstallStatus::Done(t.t("precheck.done").to_string()));
     ctx.request_repaint();
     crate::logger::write("runner", "INFO", "Pré-vérification terminée");
 }
@@ -528,16 +528,16 @@ fn download_binary(
     release: Option<&GithubRelease>,
     install_dir: &std::path::Path,
     log: &Log,
-    t: &crate::i18n::Translations,
+    t: &rusty_core::Lang,
 ) -> Result<std::path::PathBuf, String> {
-    let release = release.ok_or_else(|| format!("{name}: {}", t.log_no_release))?;
+    let release = release.ok_or_else(|| format!("{name}: {}", t.t("log.no_release")))?;
 
     // Resumability: skip download if the same version is already installed and exe exists.
     if let Some(record) = paths::read_install_record(name) {
         if record.version == release.tag_name {
             let exe = std::path::PathBuf::from(&record.exe_path);
             if exe.exists() {
-                let msg = t.log_already_installed.replace("{version}", &record.version);
+                let msg = t.t("log.already_installed").replace("{version}", &record.version);
                 action(log, name, &msg);
                 crate::logger::write("runner", "INFO", &format!("{name}: {msg}"));
                 // Mark as fully downloaded for the progress bar.
@@ -550,7 +550,7 @@ fn download_binary(
     }
 
     let asset = github::pick_platform_asset(&release.assets)
-        .ok_or_else(|| format!("{name}: {}", t.log_no_windows_asset))?;
+        .ok_or_else(|| format!("{name}: {}", t.t("log.no_windows_asset")))?;
 
     // Somme de contrôle : ligne du binaire dans `SHA256SUMS`, sinon fichier `<binaire>.sha256`.
     let sums_asset = release.assets.iter().find(|a| a.name == github::SUMS_NAME);
@@ -560,7 +560,7 @@ fn download_binary(
     });
     let has_checksum = sums_asset.is_some() || sha256_asset.is_some();
 
-    let asset_msg = t.log_asset_info
+    let asset_msg = t.t("log.asset_info")
         .replace("{asset}", &asset.name)
         .replace("{size}", &human_size(asset.size));
     action(log, name, &asset_msg);
@@ -596,17 +596,17 @@ fn download_binary(
         "{name}: taille attendue={expected_size} reçue={actual_size}"
     ));
     if expected_size > 0 && actual_size != expected_size {
-        return Err(t.err_size
+        return Err(t.t("err.size")
             .replace("{name}", name)
             .replace("{expected}", &expected_size.to_string())
             .replace("{actual}", &actual_size.to_string()));
     }
-    action(log, name, t.log_size_verified.replace("{size}", &human_size(actual_size)));
+    action(log, name, t.t("log.size_verified").replace("{size}", &human_size(actual_size)));
 
     // SHA-256 check
     let expected_hex = match (sums_asset, sha256_asset) {
         (Some(sums), _) => {
-            action(log, name, t.log_sha256_checking.clone());
+            action(log, name, t.t("log.sha256_checking"));
             // Réponse déjà en mémoire (lue pour lister la release) : aucune requête de plus.
             let reply = crate::web::text(&sums.browser_download_url)?;
             let sums_text = reply.body.unwrap_or_default();
@@ -614,7 +614,7 @@ fn download_binary(
                 .find(|(n, _)| *n == asset.name).map(|(_, h)| h).unwrap_or_default())
         }
         (None, Some(sha_asset)) => {
-            action(log, name, t.log_sha256_checking.clone());
+            action(log, name, t.t("log.sha256_checking"));
             let sha_bytes = fetch_bytes(&client, &sha_asset.browser_download_url, name, None, t)?;
             Some(String::from_utf8_lossy(&sha_bytes).split_whitespace().next().unwrap_or("").to_lowercase())
         }
@@ -630,14 +630,14 @@ fn download_binary(
                 "{name}: SHA-256 attendu={expected_hex} calculé={actual_hex}"
             ));
             if !expected_hex.is_empty() && actual_hex != expected_hex {
-                return Err(t.err_sha256
+                return Err(t.t("err.sha256")
                     .replace("{name}", name)
                     .replace("{expected}", &expected_hex)
                     .replace("{actual}", &actual_hex));
             }
-            action(log, name, t.log_sha256_ok.clone());
+            action(log, name, t.t("log.sha256_ok"));
         }
-        None => action(log, name, t.log_no_sha256.clone()),
+        None => action(log, name, t.t("log.no_sha256")),
     }
 
     std::fs::write(&tmp_path, &bytes).map_err(|e| format!("{name}: écriture tmp: {e}"))?;
@@ -648,7 +648,7 @@ fn download_binary(
     // dossier de l'utilisateur (`user_deb`).
     #[cfg(not(windows))]
     if asset.name.ends_with(".deb") {
-        action(log, name, t.log_copying_to.replace("{path}", "/usr/bin"));
+        action(log, name, t.t("log.copying_to").replace("{path}", "/usr/bin"));
         let system = std::process::Command::new("pkexec").args(["apt-get", "install", "-y", "--allow-downgrades"]).arg(&tmp_path).status();
         let reason = match system {
             Ok(s) if s.success() => return Ok(std::path::PathBuf::from("/usr/bin").join(name)),
@@ -656,16 +656,16 @@ fn download_binary(
             Err(e) => format!("pkexec : {e}"),
         };
         crate::logger::write("runner", "WARN", &format!("{name}: installation système impossible ({reason}), installation pour l'utilisateur"));
-        action(log, name, t.log_user_install.replace("{path}", &install_dir.display().to_string()));
+        action(log, name, t.t("log.user_install").replace("{path}", &install_dir.display().to_string()));
         return super::user_deb::install(&tmp_path, name, install_dir).map_err(|e| format!("{name}: {e}"));
     }
 
     let exe_path = if asset.name.ends_with(".zip") {
-        action(log, name, t.log_extracting_zip.clone());
+        action(log, name, t.t("log.extracting_zip"));
         extract_zip(&tmp_path, install_dir, name).map_err(|e| format!("{name}: zip: {e}"))?
     } else {
         let dest = install_dir.join(&asset.name);
-        action(log, name, t.log_copying_to.replace("{path}", &dest.display().to_string()));
+        action(log, name, t.t("log.copying_to").replace("{path}", &dest.display().to_string()));
         std::fs::copy(&tmp_path, &dest).map_err(|e| format!("{name}: copie: {e}"))?;
         dest
     };
@@ -714,16 +714,16 @@ fn fetch_bytes(
     url: &str,
     name: &str,
     progress: Option<(&Log, u64)>,
-    t: &crate::i18n::Translations,
+    t: &rusty_core::Lang,
 ) -> Result<Vec<u8>, String> {
     use std::io::Read;
 
     let mut resp = client.get(url).send()
-        .map_err(|e| t.err_connection.replace("{name}", name).replace("{url}", url).replace("{error}", &e.to_string()))?;
+        .map_err(|e| t.t("err.connection").replace("{name}", name).replace("{url}", url).replace("{error}", &e.to_string()))?;
     let status = resp.status();
     crate::logger::write("runner", "HTTP", &format!("{name}: GET {url} -> {status}"));
     if !status.is_success() {
-        return Err(t.err_http.replace("{name}", name).replace("{status}", &status.to_string()).replace("{url}", url));
+        return Err(t.t("err.http").replace("{name}", name).replace("{status}", &status.to_string()).replace("{url}", url));
     }
 
     let content_length = resp.content_length().unwrap_or(0);
@@ -741,7 +741,7 @@ fn fetch_bytes(
                     set_bytes(log, name, downloaded, total);
                 }
             }
-            Err(e) => return Err(t.err_read.replace("{name}", name).replace("{url}", url).replace("{error}", &e.to_string())),
+            Err(e) => return Err(t.t("err.read").replace("{name}", name).replace("{url}", url).replace("{error}", &e.to_string())),
         }
     }
 
