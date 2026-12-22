@@ -5,7 +5,7 @@
 //! de statut par programme, et une bannière de résultat à la fin. Le logo animé de
 //! l'en-tête suit le même statut (piloté par main.rs).
 
-use crate::i18n::Translations;
+use rusty_core::Lang;
 use crate::state::{InstallLogEntry, InstallStatus};
 use rusty_ui::{self as ui, ButtonKind, Text, Tone};
 
@@ -37,20 +37,20 @@ pub fn progress(log: &[InstallLogEntry]) -> (f32, usize, usize) {
 }
 
 /// Renvoie `true` quand l'utilisateur ferme l'installeur à la fin.
-pub fn show(ui: &mut egui::Ui, log: &[InstallLogEntry], all_done: bool, is_uninstall: bool, t: &Translations) -> bool {
+pub fn show(ui: &mut egui::Ui, log: &[InstallLogEntry], all_done: bool, is_uninstall: bool, t: &Lang) -> bool {
     let errors = log.iter().filter(|e| matches!(e.status, InstallStatus::Error(_))).count();
     // Le titre ne dit « terminé » que si tout a réussi.
     let title = match (all_done, errors > 0, is_uninstall) {
-        (true, true, _) => &t.finished_with_errors,
-        (true, false, true) => &t.uninstall_done,
-        (true, false, false) => &t.install_done,
-        (false, _, true) => &t.uninstalling,
-        (false, _, false) => &t.installing,
+        (true, true, _) => &t.t("ui.finished_with_errors"),
+        (true, false, true) => &t.t("uninstall.done"),
+        (true, false, false) => &t.t("ui.install_done"),
+        (false, _, true) => &t.t("ui.uninstalling"),
+        (false, _, false) => &t.t("ui.installing"),
     };
     ui.label(Text::Heading.rich(title).color(ui::tokens::TEXT_PRIMARY));
 
     let (fraction, done, total) = progress(log);
-    let label = t.n_steps_done.replace("{n}", &done.to_string()).replace("{total}", &total.to_string());
+    let label = t.t("ui.n_steps_done").replace("{n}", &done.to_string()).replace("{total}", &total.to_string());
     let bytes: u64 = log.iter().map(|e| e.bytes_done).sum();
     let right = if bytes > 0 { human_size(bytes) } else { format!("{:.0} %", fraction * 100.0) };
     // Détail de la barre : actions du programme en cours (les plus récentes en dernier).
@@ -83,11 +83,11 @@ pub fn show(ui: &mut egui::Ui, log: &[InstallLogEntry], all_done: bool, is_unins
             ui::banner(ui, Tone::Success, title, None);
         } else {
             let ok = log.len() - errors;
-            let text = t.result_counts.replace("{ok}", &ok.to_string()).replace("{errors}", &errors.to_string());
+            let text = t.t("ui.result_counts").replace("{ok}", &ok.to_string()).replace("{errors}", &errors.to_string());
             ui::banner(ui, Tone::Error, title, Some(&text));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui::button(ui, &t.close_btn, ButtonKind::Primary).clicked() {
+            if ui::button(ui, &t.t("ui.close_btn"), ButtonKind::Primary).clicked() {
                 close = true;
             }
         });
@@ -97,14 +97,14 @@ pub fn show(ui: &mut egui::Ui, log: &[InstallLogEntry], all_done: bool, is_unins
 
 /// Ligne d'un programme : icône et texte de statut (jamais la couleur seule), dernière
 /// action en cours.
-fn status_row(ui: &mut egui::Ui, entry: &InstallLogEntry, t: &Translations) {
+fn status_row(ui: &mut egui::Ui, entry: &InstallLogEntry, t: &Lang) {
     let (icon, color, text) = match &entry.status {
         InstallStatus::Pending => (ui::icons::INFO, ui::tokens::TEXT_MUTED, String::new()),
         InstallStatus::Downloading(msg) => (ui::icons::DOWNLOAD, ui::tokens::PROGRESS, msg.clone()),
         InstallStatus::Installing(msg) => (ui::icons::REFRESH, ui::tokens::WARNING, msg.clone()),
         InstallStatus::Done(_) => (ui::icons::CHECK, ui::tokens::SUCCESS, if entry.bytes_done > 0 { human_size(entry.bytes_done) } else { String::new() }),
         // L'erreur complète s'affiche dans sa zone sous la ligne (jamais tronquée ici).
-        InstallStatus::Error(_) => (ui::icons::ERROR, ui::tokens::DANGER, t.status_error.replace("{msg}", "").trim_end_matches([' ', ':']).to_string()),
+        InstallStatus::Error(_) => (ui::icons::ERROR, ui::tokens::DANGER, t.t("status.error").replace("{msg}", "").trim_end_matches([' ', ':']).to_string()),
     };
     ui.horizontal(|ui| {
         ui.label(ui::icons::rich(icon, 16.0).color(color));
@@ -114,7 +114,7 @@ fn status_row(ui: &mut egui::Ui, entry: &InstallLogEntry, t: &Translations) {
         });
     });
     if let InstallStatus::Error(msg) = &entry.status {
-        crate::screens::error_box::show(ui, ("install", &entry.app), &entry.app, msg, &t.copy_btn, &t.copied);
+        crate::screens::error_box::show(ui, ("install", &entry.app), &entry.app, msg, &t.t("ui.copy_btn"), &t.t("ui.copied"));
     }
     if matches!(entry.status, InstallStatus::Downloading(_) | InstallStatus::Installing(_)) {
         if let Some(last) = entry.actions.last() {

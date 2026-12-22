@@ -1,6 +1,7 @@
 //! Écran 1 — choix de la langue d'installation (et de l'installeur lui-même).
 
-use crate::i18n::{Translations, PACKS};
+use crate::i18n::PACKS;
+use rusty_core::Lang;
 use rusty_ui::{self as ui, ButtonKind, Text};
 
 /// Langues de base intégrées au binaire, toujours disponibles. Nom de fichier du pack
@@ -24,9 +25,9 @@ pub fn language_label(file_name: &str) -> String {
 }
 
 /// Renvoie `true` quand l'utilisateur continue.
-pub fn show(ui: &mut egui::Ui, selected: &mut String, extra_languages: &[String], t: &Translations) -> bool {
+pub fn show(ui: &mut egui::Ui, selected: &mut String, extra_languages: &[String], t: &Lang) -> bool {
     let mut proceed = false;
-    ui.label(Text::Heading.rich(&t.select_lang_subtitle).color(ui::tokens::TEXT_PRIMARY));
+    ui.label(Text::Heading.rich(t.t("ui.select_lang_subtitle")).color(ui::tokens::TEXT_PRIMARY));
     ui::card(ui, |ui| {
         for (file, _) in BASE_LANGUAGES {
             language_row(ui, selected, file);
@@ -34,7 +35,7 @@ pub fn show(ui: &mut egui::Ui, selected: &mut String, extra_languages: &[String]
     });
     let extras: Vec<&String> = extra_languages.iter().filter(|l| !BASE_LANGUAGES.iter().any(|(f, _)| f == l)).collect();
     if !extras.is_empty() {
-        ui.label(Text::Overline.rich(&t.other_languages).color(ui::tokens::TEXT_MUTED));
+        ui.label(Text::Overline.rich(t.t("ui.other_languages")).color(ui::tokens::TEXT_MUTED));
         ui.horizontal_wrapped(|ui| {
             for file in extras {
                 language_row(ui, selected, file);
@@ -42,7 +43,7 @@ pub fn show(ui: &mut egui::Ui, selected: &mut String, extra_languages: &[String]
         });
     }
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        if ui::button(ui, &t.continue_btn, ButtonKind::Primary).clicked() {
+        if ui::button(ui, &t.t("ui.continue_btn"), ButtonKind::Primary).clicked() {
             proceed = true;
         }
     });

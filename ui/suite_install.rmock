@@ -1,0 +1,410 @@
+format: 1
+name: "Suite Install"
+description: ""
+style:
+  name: "Rusty Suite"
+  colors:
+    window: "#0b1120"
+    panel: "#111827"
+    raised: "#1a2333"
+    border: "#263042"
+    text: "#f1f5f9"
+    text_muted: "#7f8ba0"
+    primary: "#f97316"
+    on_primary: "#ffffff"
+    accent: "#14b8a6"
+    success: "#22c55e"
+    warning: "#eab308"
+    danger: "#ef4444"
+  radius: 6.0
+  font_size: 14.0
+groups:
+  - name: "Screens"
+    color: "#60a5fa"
+pages:
+  - id: "loading"
+    title: "Loading"
+    width: 1200.0
+    height: 720.0
+    notes: "From src/main.rs (update, Loading): 2 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Suite Install"
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 0.0
+        y: 56.0
+        w: 1200.0
+        h: 44.0
+        text: "Loading"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 694.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "loading"
+        kind: "text"
+        x: 24.0
+        y: 112.0
+        w: 1152.0
+        h: 20.0
+        text: "Loading program list…"
+        variant: "body"
+      - id: "retry"
+        kind: "button"
+        x: 24.0
+        y: 138.0
+        w: 96.0
+        h: 32.0
+        variant: "primary"
+  - id: "language_select"
+    title: "Language Select"
+    width: 1200.0
+    height: 720.0
+    notes: "From src/main.rs (update, Language Select): 3 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Suite Install"
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 0.0
+        y: 56.0
+        w: 1200.0
+        h: 44.0
+        text: "Language Select"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 694.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "select_lang_subtitle"
+        kind: "heading"
+        x: 24.0
+        y: 112.0
+        w: 1152.0
+        h: 28.0
+        text: "Select install language"
+      - id: "card"
+        kind: "card"
+        x: 24.0
+        y: 146.0
+        w: 1152.0
+        h: 68.0
+      - id: "continue_btn"
+        kind: "button"
+        x: 40.0
+        y: 162.0
+        w: 96.0
+        h: 32.0
+        text: "Continue"
+        variant: "primary"
+  - id: "eula"
+    title: "Eula"
+    width: 1200.0
+    height: 720.0
+    notes: "From src/main.rs (update, Eula): 5 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Suite Install"
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 0.0
+        y: 56.0
+        w: 1200.0
+        h: 44.0
+        text: "Eula"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 694.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "title"
+        kind: "heading"
+        x: 24.0
+        y: 112.0
+        w: 1152.0
+        h: 28.0
+        text: "Licence and terms of use"
+      - id: "card"
+        kind: "card"
+        x: 24.0
+        y: 146.0
+        w: 1152.0
+        h: 60.0
+      - id: "card_2"
+        kind: "card"
+        x: 24.0
+        y: 178.0
+        w: 1152.0
+        h: 102.0
+      - id: "accept_label"
+        kind: "toggle"
+        x: 40.0
+        y: 194.0
+        w: 1120.0
+        h: 28.0
+        text: "I have read and accept these terms"
+      - id: "cancel_btn"
+        kind: "button"
+        x: 40.0
+        y: 228.0
+        w: 96.0
+        h: 32.0
+        text: "Cancel"
+        variant: "quiet"
+  - id: "program_list"
+    title: "Program List"
+    width: 1200.0
+    height: 946.0
+    notes: "From src/main.rs (update, Program List): 21 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Suite Install"
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 0.0
+        y: 56.0
+        w: 1200.0
+        h: 44.0
+        text: "Program List"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 920.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "card"
+        kind: "card"
+        x: 24.0
+        y: 112.0
+        w: 1152.0
+        h: 333.0
+      - id: "mode_label"
+        kind: "toggle"
+        x: 40.0
+        y: 128.0
+        w: 1120.0
+        h: 28.0
+        text: "Action"
+      - id: "programs_available"
+        kind: "banner"
+        x: 40.0
+        y: 162.0
+        w: 1120.0
+        h: 48.0
+        text: "No program currently has a release available for download."
+        variant: "info"
+      - id: "updates_available"
+        kind: "banner"
+        x: 40.0
+        y: 218.0
+        w: 1120.0
+        h: 48.0
+        text: "{n} program(s) to update"
+        variant: "warning"
+      - id: "update_all_btn"
+        kind: "button"
+        x: 40.0
+        y: 274.0
+        w: 103.0
+        h: 32.0
+        text: "Update all"
+        variant: "primary"
+      - id: "all_up_to_date"
+        kind: "banner"
+        x: 40.0
+        y: 314.0
+        w: 1120.0
+        h: 48.0
+        text: "All your programs are up to date."
+        variant: "success"
+      - id: "n_selected"
+        kind: "text"
+        x: 40.0
+        y: 370.0
+        w: 1120.0
+        h: 17.0
+        text: "{n}/{total} selected"
+        variant: "caption"
+      - id: "deselect_all"
+        kind: "button"
+        x: 40.0
+        y: 393.0
+        w: 118.0
+        h: 32.0
+        text: "Deselect all"
+        variant: "quiet"
+      - id: "select_all"
+        kind: "button"
+        x: 166.0
+        y: 393.0
+        w: 103.0
+        h: 32.0
+        text: "Select all"
+        variant: "quiet"
+      - id: "card_2"
+        kind: "card"
+        x: 24.0
+        y: 449.0
+        w: 1152.0
+        h: 60.0
+      - id: "others_hint"
+        kind: "text"
+        x: 40.0
+        y: 465.0
+        w: 1120.0
+        h: 17.0
+        text: "Turn on the ones you want to install."
+        variant: "caption"
+      - id: "card_3"
+        kind: "card"
+        x: 24.0
+        y: 504.0
+        w: 1152.0
+        h: 300.0
+      - id: "language_label"
+        kind: "toggle"
+        x: 40.0
+        y: 520.0
+        w: 1120.0
+        h: 28.0
+        text: "Language"
+      - id: "select"
+        kind: "select"
+        x: 40.0
+        y: 554.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "desktop_label"
+        kind: "toggle"
+        x: 40.0
+        y: 594.0
+        w: 1120.0
+        h: 28.0
+        text: "Desktop"
+      - id: "start_menu_label"
+        kind: "toggle"
+        x: 40.0
+        y: 628.0
+        w: 1120.0
+        h: 28.0
+        text: "Start"
+      - id: "mode_label_2"
+        kind: "toggle"
+        x: 40.0
+        y: 662.0
+        w: 1120.0
+        h: 28.0
+        text: "Shortcuts when updating"
+      - id: "select_2"
+        kind: "select"
+        x: 40.0
+        y: 696.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "programs_installed"
+        kind: "banner"
+        x: 40.0
+        y: 736.0
+        w: 1120.0
+        h: 48.0
+        text: "No Rusty Suite program is installed."
+        variant: "info"
+      - id: "card_4"
+        kind: "card"
+        x: 24.0
+        y: 808.0
+        w: 1152.0
+        h: 84.0
+      - id: "warning"
+        kind: "banner"
+        x: 40.0
+        y: 824.0
+        w: 1120.0
+        h: 48.0
+        text: "Uninstalling deletes the program files and shortcuts. Your data is kept unless you choose to delete it."
+        variant: "warning"
+  - id: "installing"
+    title: "Installing"
+    width: 1200.0
+    height: 720.0
+    notes: "From src/main.rs (update, Installing): 3 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Suite Install"
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 0.0
+        y: 56.0
+        w: 1200.0
+        h: 44.0
+        text: "Installing"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 694.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "progress"
+        kind: "progress"
+        x: 24.0
+        y: 112.0
+        w: 360.0
+        h: 12.0
+        value: 0.4
+      - id: "card"
+        kind: "card"
+        x: 24.0
+        y: 134.0
+        w: 1152.0
+        h: 68.0
+      - id: "close_btn"
+        kind: "button"
+        x: 40.0
+        y: 150.0
+        w: 96.0
+        h: 32.0
+        text: "Close"
+        variant: "primary"
